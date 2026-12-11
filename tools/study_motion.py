@@ -4,6 +4,7 @@ Video models cannot read speed from frames (they see pictures, not the change be
 frame pair with computer vision and writes the motion down:
 
     python3 tools/study_motion.py <video> [--start F] [--end F] [--out DIR] [--name N] [--width 640]
+                                          [--crop x0,y0,x1,y1 (fractions: study one area)] [--camera-only]
         (needs numpy, opencv, pillow: tools/requirements.txt; frames are the clip's own, from 0 or --start)
 
 Writes DIR/<name>.motion.json and DIR/<name>.sheet.png (filmstrip + speed graphs to confirm by eye), prints a summary.
@@ -35,18 +36,23 @@ def probe(path):
     return int(s["width"]), int(s["height"]), float(a) / float(b), int(s.get("nb_read_packets") or 0)
 
 
-def decode(path, fps, start, n, w, h):
-    vf = f"select='gte(n\\,{start})',scale={w}:{h}:flags=area,format=gray"
-    cmd = [FF, "-v", "error", "-i", path, "-vf", vf, "-fps_mode", "passthrough", "-frames:v", str(n), "-f", "rawvideo", "-"]
+def _crop(crop):
+    return f"crop={crop[2]}:{crop[3]}:{crop[0]}:{crop[1]}," if crop else ""
+
+
+def decode(path, fps, start, n, w, h, crop=None):
+    base = max(0, start - 2)                                # seek close, then count frames exactly (fast on long videos)
+    vf = f"select='gte(n\\,{start - base})',{_crop(crop)}scale={w}:{h}:flags=area,format=gray"
+    cmd = [FF, "-v", "error", "-ss", f"{base / fps:.5f}", "-i", path, "-vf", vf, "-fps_mode", "passthrough", "-frames:v", str(n), "-f", "rawvideo", "-"]
     raw = subprocess.run(cmd, capture_output=True).stdout
     k = len(raw) // (w * h)
     return np.frombuffer(raw[:k * w * h], np.uint8).reshape(k, h, w)
 
 
-def thumbs(path, start, frames, tw):
-    d = tempfile.mkdtemp()
-    sel = "+".join(f"eq(n\\,{start + f})" for f in frames)
-    subprocess.run([FF, "-v", "error", "-i", path, "-vf", f"select='{sel}',scale={tw}:-2", "-fps_mode", "passthrough",
+def thumbs(path, start, frames, tw, crop=None, fps=30.0):
+    d = tempfile.mkdtemp(); base = max(0, start - 2)
+    sel = "+".join(f"eq(n\\,{start - base + f})" for f in frames)
+    subprocess.run([FF, "-v", "error", "-ss", f"{base / fps:.5f}", "-i", path, "-vf", f"select='{sel}',{_crop(crop)}scale={tw}:-2", "-fps_mode", "passthrough",
                     os.path.join(d, "t_%03d.png")], check=True)
     out = [Image.open(os.path.join(d, f)).convert("RGB") for f in sorted(os.listdir(d))]
     shutil.rmtree(d); return out
@@ -235,14 +241,18 @@ def decompose(M, w, h):
 
 
 # ----------------------------------------------------------------------------------------------- main
-def study(path, start=0, end=None, out=None, name=None, width=640):
+def study(path, start=0, end=None, out=None, name=None, width=640, crop=None, with_elements=True, quiet=False):
+    """crop: (x0, y0, x1, y1) as fractions of the frame: study only that area (a graphic on top of A-roll)."""
     W, H, fps, total = probe(path)
+    if crop:
+        x0, y0 = int(crop[0] * W) // 2 * 2, int(crop[1] * H) // 2 * 2
+        crop = (x0, y0, (int(crop[2] * W) - x0) // 2 * 2, (int(crop[3] * H) - y0) // 2 * 2); W, H = crop[2], crop[3]
     end = min(end if end is not None else total - 1, total - 1 if total else 10 ** 9)
     n = end - start + 1
     if n > 3600:
         raise SystemExit(f"{n} frames is too long for one pass (memory): study up to 3600 frames at a time with --start/--end")
     w = width; h = int(round(H * w / W / 2) * 2)
-    G = decode(path, fps, start, n, w, h); n = len(G)
+    G = decode(path, fps, start, n, w, h, crop); n = len(G)
     if n < 3: raise SystemExit("too few frames decoded")
     Gb = [cv2.GaussianBlur(g, (3, 3), 0) for g in G]
 
@@ -311,11 +321,11 @@ def study(path, start=0, end=None, out=None, name=None, width=640):
             if (lay2 > 0).sum() > 0.5 * len(lay2) and sp.sum() > 0:
                 m["second_layer_speed_ratio"] = round(float(lay2.sum() / sp.sum()), 2)
             moves.append(m)
-        els = elements(G, Ms, M2s, a, b, w, h, moves)
+        els = elements(G, Ms, M2s, a, b, w, h, moves) if with_elements else []
         shots.append({"start": a, "end": b, "frames": b - a + 1, "camera_moves": moves, "elements": els,
                       "camera_still_frames": int(sum(1 for i in range(a + 1, b + 1) if v[i] <= thr))})
 
-    res = {"video": os.path.abspath(path), "fps": round(fps, 3), "size": [W, H], "analysed_at": [w, h],
+    res = {"video": os.path.abspath(path), "fps": round(fps, 3), "size": [W, H], "analysed_at": [w, h], "crop_px": crop,
            "start": start, "end": start + n - 1, "frames": n, "cuts": cuts, "noise_speed": round(noise, 6),
            "move_threshold": round(thr, 6), "shots": shots,
            "per_frame": {"camera_speed": [round(float(x), 6) for x in v], "second_layer_speed": [round(float(x), 6) for x in v2],
@@ -327,7 +337,7 @@ def study(path, start=0, end=None, out=None, name=None, width=640):
     os.makedirs(out, exist_ok=True)
     jp = os.path.join(out, name + ".motion.json"); json.dump(res, open(jp, "w"), indent=1, default=lambda o: o.item() if hasattr(o, "item") else str(o))
     sp = os.path.join(out, name + ".sheet.png"); sheet(path, res, sp)
-    print("\n".join(res["summary"])); print("MOTION_JSON", jp); print("MOTION_SHEET", sp)
+    if not quiet: print("\n".join(res["summary"])); print("MOTION_JSON", jp); print("MOTION_SHEET", sp)
     return res
 
 
@@ -506,7 +516,7 @@ def summarise(r):
 # ----------------------------------------------------------------------------------------------- sheet
 def sheet(path, r, out_png):
     n = r["frames"]; k = min(12, n); idx = sorted(set(int(round(i * (n - 1) / (k - 1))) for i in range(k)))
-    try: th = thumbs(path, r["start"], idx, 200)
+    try: th = thumbs(path, r["start"], idx, 200, r.get("crop_px"), r["fps"])
     except Exception: th = []
     Wd = 1800; ph = 150; tw = 200; thh = th[0].size[1] if th else 112
     rows = ["camera speed", "zoom", "pan x / y", "elements"]
@@ -552,6 +562,8 @@ def main():
     o = {"start": 0, "end": None, "out": None, "name": None, "width": 640}; vid = None; i = 0
     while i < len(a):
         if a[i] in ("--start", "--end", "--width"): o[a[i][2:]] = int(a[i + 1]); i += 2
+        elif a[i] == "--crop": o["crop"] = [float(x) for x in a[i + 1].split(",")]; i += 2
+        elif a[i] == "--camera-only": o["with_elements"] = False; i += 1
         elif a[i] in ("--out", "--name"): o[a[i][2:]] = a[i + 1]; i += 2
         else: vid = a[i]; i += 1
     study(vid, **o)

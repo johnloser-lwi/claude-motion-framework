@@ -27,9 +27,15 @@ The first time, Claude may take a few minutes to get ready. If it needs somethin
 
 ## 3. Put your examples in the folders
 
+**The easy way:** drag **one to three finished videos** in the style (whole videos, as they were published) into the
+**videos** folder. Claude finds every cut, sorts the shots (talking head, b-roll, graphics), saves clean pictures of
+the graphics and measures how everything moves. You can skip the screenshots below.
+
+The rest of this section is optional extra help.
+
 Open the **references** folder inside your copy. It has five folders. Put your files in like this:
 
-### 📁 stills: pictures of the style (you must add at least one)
+### 📁 stills: pictures of the style (optional if you gave whole videos)
 
 Put **screenshots** of finished animations in the style here. More is better: **5 to 15** is ideal.
 

@@ -5,7 +5,12 @@ description: Learn a new MG style from the files in references/ (stills, videos,
 
 # Learn a style
 
-Follow `docs/STYLE_LEARNING.md` steps 0-4. On top of it:
+Follow `docs/STYLE_LEARNING.md` steps 0-4 (with 0.5 when the user gave whole videos). On top of it:
+
+0. **Whole videos first.** For every finished video in `references/videos/`: `tools/study_video.py shots`, look at
+   `shots.png` and correct the shot types, then `tools/study_video.py study ... --fix ...` (background). Its stills
+   are your stills, its SUMMARY.md and motion sheets are your motion source. Tell the user how many shots of each
+   kind you found and what you corrected.
 
 1. **Measure, don't guess.** Sizes, positions, colours (tools/extract_palette.py), character geometry
    (tools/char_geometry.py). **Motion only from `tools/study_motion.py`** (STYLE_LEARNING.md section 2): run it on

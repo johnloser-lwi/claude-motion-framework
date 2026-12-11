@@ -107,7 +107,8 @@ engine/      core.js (global K, style-neutral), base.css (structure only)
 style/       learned style pack (placeholder neutral until learned); STYLE.template.md; blender.json (3D values);
              checks.json (style rules the checker enforces)
 references/  EMPTY: the user drops the style here
-tools/       check_scene.py + measure_hf.cjs (rule checker), study_motion.py (measures motion in any video),
+tools/       check_scene.py + measure_hf.cjs (rule checker), study_motion.py (measures motion in any clip),
+             study_video.py (whole finished videos: cuts, shot types, stills, motion per graphics section),
              extract_palette.py, char_geometry.py, track_color.py
 blender/     mg3d.py (3D MG library), cine.py (cinematic shots), rf.py (final render, GPU only), render_parallel.py (N processes + ProRes)
 project/     package.json, _template/, _starter/, mk.sh, sync.sh, ss_render.py, ss_all.sh, sheet.sh, renders/,

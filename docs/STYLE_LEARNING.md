@@ -22,6 +22,34 @@ If something the style obviously needs is missing (the font file, the character 
 it** before inventing a substitute. If the user only has one image, learn the look from it and use the neutral motion
 defaults; say which parts are guessed.
 
+## 0.5 Whole videos: let the tool cut them up first
+
+When `references/videos/` holds finished videos (longer than a minute, with talking head, b-roll and graphics),
+run the whole-video study on each one BEFORE steps 1 and 2:
+
+```
+.venv/bin/python tools/study_video.py shots references/videos/<video>.mp4 --out references/study
+```
+
+1. It finds every cut (hard cuts and soft joins) and sorts each shot: `aroll` (the recurring camera setup with the
+   presenter), `broll` (other footage), `graphics` (motion graphics), `overlay` (A-roll with a graphic on top).
+   ~40 s for a 15 min video.
+2. **Open `references/study/<video>/shots.png` and check every label** (you judge pictures well; the tool judges
+   them from numbers). Typical misses: small captions or a lower third on A-roll (shown as `aroll`, should be
+   `overlay`), a graphic that keeps the presenter's grey background, b-roll with big text. Shots marked
+   `CHECK: graphic?` need a look.
+3. Run the study with your corrections (types: aroll, broll, graphics, overlay, skip):
+   ```
+   .venv/bin/python tools/study_video.py study references/videos/<video>.mp4 --out references/study --fix 12=graphics,40=overlay
+   ```
+   (about 10 minutes for a 15-minute video on 18 cores, in parallel: run it in the background). It writes
+   `stills/` (settled full-size frames of every graphic, b-roll and overlay shot, plus each A-roll setup: use them as
+   the stills for step 1), `motion/` (study_motion results per section, step 2), `rhythm.json` and `SUMMARY.md`
+   (shot lengths per type, cuts per minute, A-roll punch-ins, and the medians of every camera move and entrance).
+4. Read SUMMARY.md, then open the motion sheets behind any number you will put in the style pack.
+
+Edit rhythm (cuts per minute, how long graphics stay up, punch-ins on A-roll) goes into STYLE.md under "Edit".
+
 ## 1. Look (from stills)
 
 1. **Palette**: `python3 tools/extract_palette.py references/<img>...` prints the dominant colours with their share
