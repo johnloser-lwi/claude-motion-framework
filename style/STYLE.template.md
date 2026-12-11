@@ -2,7 +2,53 @@
 
 Learned from: <list of files in references/>   Approved by the user on: <date or "not yet">
 
-Every value cites its source (`ref_02.png`, `intro.mp4 f 112-171`) or says **guess**.
+Every value cites its source (`ref_02.png`, `intro.mp4 f 112-171`, `video 2 TIMELINE #24`) and its certainty:
+**measured** (tool numbers over many examples), **seen Nx**, or **guess**. Machine-readable edit rules: `edit.json`.
+
+# Part 1: the edit
+
+## Edit patterns (what is said -> what is shown)
+Vocabulary: each treatment the editor uses, one line each, share of runtime.
+| Treatment | Definition | Share | Source |
+|---|---|---|---|
+
+| When the speaker... | The editor shows | How often | Exceptions | Examples |
+|---|---|---|---|---|
+
+Stays on A-roll: ...   One graphic covers: ... sentences.   Openings / endings: ...
+
+## Pacing
+| Thing | Value (median, middle half) | Source |
+|---|---|---|
+| Cuts per minute (and along the video) | | |
+| Cutaways per minute / first cutaway | | |
+| A-roll run between cutaways / longest allowed | | |
+| Shot length per type (graphics, B-roll, overlay) | | |
+| Share of runtime per type | | |
+| A-roll punch-ins (zoom, frames, ease; at jump cuts / inside shots) | | |
+| Intro (first 30 s) / outro shape | | |
+
+## Sync
+| Thing | Value | Source |
+|---|---|---|
+| Cut into graphics / B-roll / A-roll: lead to the word (negative = picture first) | | |
+| Cuts on sentence starts / in pauses (vs chance) | | |
+| Graphic element lands on its word: lead | | |
+| Text reveal speed vs speech | | |
+
+## Text (every kind of on-screen text)
+| Kind | Look (font role, size x H, case, colour, highlight) | Place | Words (verbatim? max) | Reveal (mode, stagger, entrance, frames) | Sync | Exit | Source |
+|---|---|---|---|---|---|---|---|
+
+## Sound
+Bed (music / room tone, level under speech, ducking): ...
+| Moment | Sound kind | How often (vs chance) | Level | Source |
+|---|---|---|---|---|
+
+## Transitions and joins
+Between A-roll and cutaways, between two graphics, inside a graphic section: hard cut, blur-behind, slide, ...
+
+# Part 2: the graphics
 
 ## Palette (tokens in style.css)
 | Token | Hex | Role | Source |

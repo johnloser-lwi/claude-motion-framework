@@ -1,0 +1,4 @@
+# Speech engine for tools/transcribe.py (word-level transcripts for the edit study). Ask the user before installing.
+# Apple Silicon (fast, uses the GPU):
+mlx-whisper
+# Other machines: replace the line above with  faster-whisper

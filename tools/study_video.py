@@ -4,7 +4,8 @@ with a graphic on top), saves clean stills of the graphics, and measures the mot
     python3 tools/study_video.py shots  <video> [--out DIR]                 # 1. cuts + shot types + review sheet (fast)
     python3 tools/study_video.py study  <video> [--out DIR] [--fix 12=graphics,40=aroll]   # 2. stills + motion
                                  [--jobs N (parallel processes)] [--width 640] [--broll-elements (also B-roll entrances)]
-    python3 tools/study_video.py        <video> [--out DIR]                 # both
+    python3 tools/study_video.py strips <video> [--out DIR]                 # 3. a filmstrip of every shot (fast)
+    python3 tools/study_video.py        <video> [--out DIR]                 # shots + study
 
 Stage 1 writes DIR/<name>/shots.json and shots.png: one thumbnail per shot with its number, time and type. LOOK at
 the sheet (judging what a picture is, is something you are good at) and correct wrong types with --fix in stage 2
@@ -15,6 +16,9 @@ Stage 2 writes, per video folder:
                  graphic area of each overlay shot (camera, element entrances, eases, staggers)
   rhythm.json    shot lengths per type, share of runtime, A-roll punch-ins (zoom between and within A-roll shots)
   SUMMARY.md     everything above in words, for writing the style pack
+Stage 3 (strips, after shots; uses the corrected types if study ran) writes strips/<id>_<type>.jpg: 4-12 frames
+across every shot (one per ~2.5 s, timecodes on each) so the study tracks can SEE what happens inside a shot:
+captions and graphics on A-roll, how a long graphic builds. Look at strips, not only at the one still.
 Frames are the video's own (0-based). Needs numpy, opencv, pillow (tools/requirements.txt).
 """
 import sys, os, json, subprocess, math, shutil
@@ -495,10 +499,32 @@ def write_summary(rec, rh, path):
 
 
 # ----------------------------------------------------------------------------------------------- CLI
+def stage_strips(path, out, width=480):
+    name = os.path.splitext(os.path.basename(path))[0]; od = os.path.join(out, name)
+    rec = json.load(open(os.path.join(od, "shots.json"))); fps = rec["fps"]
+    sd = os.path.join(od, "strips"); os.makedirs(sd, exist_ok=True)
+    plan = {}
+    for s in rec["shots"]:
+        n = max(4, min(12, math.ceil((s["end"] - s["start"] + 1) / fps / 2.5)))
+        a, b = s["start"], s["end"]
+        plan[s["id"]] = sorted({int(round(a + (b - a) * (k + 0.5) / n)) for k in range(n)})
+    imgs = grab(path, [f for v in plan.values() for f in v], width)
+    for s in rec["shots"]:
+        fr = [f for f in plan[s["id"]] if f in imgs]
+        if not fr: continue
+        h = imgs[fr[0]].shape[0]; cols = min(4, len(fr)); rows = math.ceil(len(fr) / cols)
+        im = Image.new("RGB", (cols * width, rows * (h + 22)), (20, 20, 20)); d = ImageDraw.Draw(im)
+        for k, f in enumerate(fr):
+            x, y = (k % cols) * width, (k // cols) * (h + 22)
+            im.paste(Image.fromarray(imgs[f]), (x, y + 22)); d.text((x + 4, y + 4), f"#{s['id']} {s['type']} {tc(f, fps)}  f{f}", fill=(255, 255, 255))
+        im.save(os.path.join(sd, f"{s['id']:03d}_{s['type']}.jpg"), quality=82)
+    print(f"{len(rec['shots'])} strips in {sd}")
+
+
 def main():
     a = sys.argv[1:]
     if not a or a[0] in ("-h", "--help"): print(__doc__); sys.exit(0)
-    stage = a.pop(0) if a[0] in ("shots", "study") else "both"
+    stage = a.pop(0) if a[0] in ("shots", "study", "strips") else "both"
     o = {"out": None, "fix": "", "jobs": None, "width": 640, "broll_elements": False}; vids = []; i = 0
     while i < len(a):
         if a[i] in ("--out", "--fix"): o[a[i][2:]] = a[i + 1]; i += 2
@@ -509,6 +535,7 @@ def main():
         out = o["out"] or os.path.join(os.path.dirname(os.path.abspath(v)), "study")
         if stage in ("shots", "both"): stage_shots(v, out)
         if stage in ("study", "both"): stage_study(v, out, o["fix"], o["jobs"], o["width"], o["broll_elements"])
+        if stage == "strips": stage_strips(v, out)
 
 
 if __name__ == "__main__":

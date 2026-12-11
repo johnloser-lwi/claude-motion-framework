@@ -28,8 +28,17 @@ The first time, Claude may take a few minutes to get ready. If it needs somethin
 ## 3. Put your examples in the folders
 
 **The easy way:** drag **one to three finished videos** in the style (whole videos, as they were published) into the
-**videos** folder. Claude finds every cut, sorts the shots (talking head, b-roll, graphics), saves clean pictures of
-the graphics and measures how everything moves. You can skip the screenshots below.
+**videos** folder. Claude learns the whole edit from them, not only the graphics:
+
+- **the look**: colours, lettering, shapes, layout;
+- **the motion**: how graphics and the camera move;
+- **the text**: every kind of on-screen text, how it looks and how it appears with the words;
+- **the patterns**: what the editor shows when the speaker says what (a number, a list, a story...);
+- **the pacing**: how often it cuts away from the talking head, how long things stay, how cuts land on words;
+- **the sound**: music under the voice and where sound effects go.
+
+It finds every cut, writes down every word, and measures the timing with tools, then several Claude helpers study
+the parts at the same time. You can skip the screenshots below.
 
 The rest of this section is optional extra help.
 
@@ -105,7 +114,9 @@ Type:
 Claude looks at everything and asks a few questions, for example "Is this font Montserrat?" or "Which colour is the
 highlight?". Answer them.
 
-It then makes a **test animation** and shows it **next to one of your pictures**, so you can compare.
+It then makes a **test animation** and shows it **next to one of your pictures**, so you can compare. With whole
+videos it also does an **edit test**: it plans a few minutes of one of your videos from the words alone and shows
+how close that plan is to what the editor really did.
 
 ## 5. Fix the test until it matches
 
@@ -170,6 +181,7 @@ Drag it into your edit. Or, if Claude is connected to DaVinci Resolve, say **"Pu
 | You want | Type |
 |---|---|
 | Teach it a new style | "Learn the style in references." |
+| Learn how an editor edits (patterns, pacing, sound), not only the graphics | "Study how this editor edits." (whole videos in videos) |
 | Lock in the look | "The style is approved." |
 | A new animation | "Make an animation called ... " (see step 7) |
 | Apply your notes | "go ahead" |

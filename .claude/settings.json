@@ -16,6 +16,14 @@
       "Bash(python3 tools/study_motion.py:*)",
       "Bash(.venv/bin/python tools/study_video.py:*)",
       "Bash(python3 tools/study_video.py:*)",
+      "Bash(.venv/bin/python tools/transcribe.py:*)",
+      "Bash(python3 tools/transcribe.py:*)",
+      "Bash(.venv/bin/python tools/study_audio.py:*)",
+      "Bash(python3 tools/study_audio.py:*)",
+      "Bash(.venv/bin/python tools/study_edit.py:*)",
+      "Bash(python3 tools/study_edit.py:*)",
+      "Bash(.venv/bin/python tools/compare_plan.py:*)",
+      "Bash(python3 tools/compare_plan.py:*)",
       "Bash(ffmpeg:*)",
       "Bash(ffprobe:*)",
       "Bash(/Applications/Blender.app/Contents/MacOS/Blender:*)"
@@ -23,16 +31,46 @@
   },
   "hooks": {
     "UserPromptSubmit": [
-      {"hooks": [{"type": "command", "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/rules_reminder.py\""}]}
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/rules_reminder.py\""
+          }
+        ]
+      }
     ],
     "PreToolUse": [
-      {"matcher": "Bash", "hooks": [{"type": "command", "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/gate_render.py\""}]}
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/gate_render.py\""
+          }
+        ]
+      }
     ],
     "PostToolUse": [
-      {"matcher": "Edit|Write|MultiEdit", "hooks": [{"type": "command", "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/scene_changed.py\""}]}
+      {
+        "matcher": "Edit|Write|MultiEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/scene_changed.py\""
+          }
+        ]
+      }
     ],
     "Stop": [
-      {"hooks": [{"type": "command", "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/stop_check.py\""}]}
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/stop_check.py\""
+          }
+        ]
+      }
     ]
   }
 }

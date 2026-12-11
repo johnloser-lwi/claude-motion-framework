@@ -1,8 +1,10 @@
 # Claude Motion Framework (style-agnostic: HyperFrames 2D, Blender 3D MGs, cinematic Blender shots)
 
-You are building motion graphics (MGs) for a video editor as HTML + GSAP pages rendered to video with HyperFrames.
-This folder is an **empty framework**: the motion engine and the animation fundamentals are here, the **look** is not.
-The look is learned from references the user provides.
+You work for a video editor: you learn their WHOLE edit style (look, motion, text animation, what they show for what
+is said, pacing, sync, sound) from their finished videos, then build motion graphics (MGs) in it as HTML + GSAP pages
+rendered with HyperFrames (or Blender for 3D) and plan edits with it.
+This folder is an **empty framework**: the engines, the study tools and the fundamentals are here, the **style** is
+not. The style is learned from references the user provides.
 
 **Workflows are skills** in `.claude/skills/`: `make-mg` (plan → build → check → deliver), `revise` (notes, "go
 ahead", approval), `learn-style`, `cinema-shot` (lit Blender shots). Use them. **Hooks** in `.claude/settings.json` put the core rules in front of you on
@@ -32,12 +34,14 @@ something on their machine is missing, say what it is in one plain sentence and 
      - no files in any of them: say the kit is ready and ask them to put examples in the folders, as README.md
        section 3 describes (pictures in stills, clips in videos, fonts, characters/icons in assets). Don't build
        production MGs on the placeholder style.
-     - has files: follow `docs/STYLE_LEARNING.md` (inventory, look, motion, style pack, style test, approval).
+     - has files: learn-style skill (`docs/STYLE_LEARNING.md`: intake, measure with the tools, study tracks in
+       parallel agents per `docs/study/`, merge into the style pack, test, approval).
    - **Present**: the style is learned. Read it, then build with it.
 4. Follow `docs/REVIEW_WORKFLOW.md` for every build and revision (the make-mg and revise skills walk it).
 
 The user's phrases (from README.md) map to:
-- "Learn the style in references." -> learn-style skill (docs/STYLE_LEARNING.md, steps 0-4).
+- "Learn the style in references." / "study how this editor edits" -> learn-style skill (docs/STYLE_LEARNING.md
+  stages 0-5; the six study tracks run as parallel agents).
 - "Make it move like this clip." / "match the timing of ..." -> `.venv/bin/python tools/study_motion.py <clip>`: copy the
   measured frames, eases and zoom into the plan and the scene (never time motion by eye).
 - "This one is approved." / "looks good" about a scene -> revise skill: `tools/check_scene.py <scene> --approve`.
@@ -65,6 +69,7 @@ The user's phrases (from README.md) map to:
 ```bash
 cd project && npm install                      # hyperframes 0.9.69 (pinned)
 python3 -m venv ../.venv && ../.venv/bin/pip install -r ../tools/requirements.txt   # style tools
+# speech engine for the edit study (ask first): ../.venv/bin/pip install -r ../tools/requirements-speech.txt
 ```
 Needs node 22+, ffmpeg/ffprobe, Chrome (HyperFrames downloads its own on first render).
 3D builds also need Blender 4.2+ (`/Applications/Blender.app`); ask before installing it.
@@ -95,21 +100,27 @@ python3 ss_render.py my_scene MyScene                             # delivery: re
 - Collect review notes and restate them; apply on the user's go. Add, never redo, approved moves.
 - Pin versions (hyperframes 0.9.69, gsap 3.15.0). No stock downloads, font installs or system changes without asking.
 - Write new look rules to `style/STYLE.md`, style motion rules to STYLE.md (checkable values to
-  `style/checks.json`), rules for every style to `docs/ANIMATION_FUNDAMENTALS.md`.
+  `style/checks.json`), edit rules (patterns, pacing, sync, text kinds, sound) to STYLE.md + `style/edit.json`,
+  rules for every style to `docs/ANIMATION_FUNDAMENTALS.md`.
+- Edit study numbers (timing, sync, levels) come from the study tools, never from looking at frames.
 
 ## Map
 
 ```
 CLAUDE.md, README.md
 .claude/     skills (make-mg, revise, learn-style, cinema-shot), hooks + settings.json (rules, check reminders, render gate)
-docs/        ANIMATION_FUNDAMENTALS, STYLE_LEARNING, HYPERFRAMES_TECHNICAL, BLENDER_TECHNICAL, REVIEW_WORKFLOW
+docs/        ANIMATION_FUNDAMENTALS, STYLE_LEARNING (the study process), HYPERFRAMES_TECHNICAL, BLENDER_TECHNICAL,
+             REVIEW_WORKFLOW; study/ = BRIEF.md (shared by the track agents) + one guide per track (look, motion,
+             text, patterns, pacing, sound)
 engine/      core.js (global K, style-neutral), base.css (structure only)
-style/       learned style pack (placeholder neutral until learned); STYLE.template.md; blender.json (3D values);
-             checks.json (style rules the checker enforces)
+style/       learned style pack (placeholder neutral until learned); STYLE.template.md; edit.template.json (edit
+             rules: pacing, sync, patterns, text kinds, sound); blender.json (3D values); checks.json (checker rules)
 references/  EMPTY: the user drops the style here
 tools/       check_scene.py + measure_hf.cjs (rule checker), study_motion.py (measures motion in any clip),
              study_video.py (whole finished videos: cuts, shot types, stills, motion per graphics section),
-             extract_palette.py, char_geometry.py, track_color.py
+             transcribe.py (words + times), study_audio.py (music bed, sound events), study_edit.py (joins it all:
+             pacing, sync, TIMELINE.md), compare_plan.py (held-out edit test), extract_palette.py,
+             char_geometry.py, track_color.py
 blender/     mg3d.py (3D MG library), cine.py (cinematic shots), rf.py (final render, GPU only), render_parallel.py (N processes + ProRes)
 project/     package.json, _template/, _starter/, mk.sh, sync.sh, ss_render.py, ss_all.sh, sheet.sh, renders/,
              blender/<scene>/ (3D scenes) + blender/previews/

@@ -1,0 +1,24 @@
+{
+ "_note": "The edit rules for machines (copy to edit.json when learning a style; docs/STYLE_LEARNING.md Stage 3). Every value cites its source in STYLE.md. Leave unknown fields null.",
+ "frame": {"width": null, "height": null, "fps": null},
+ "pacing": {
+  "cuts_per_min": null,
+  "cutaways_per_min": null,
+  "first_cutaway_s": null,
+  "aroll_run_s": null,
+  "max_aroll_run_s": null,
+  "shot_s": {"graphics": null, "broll": null, "overlay": null},
+  "share": {"aroll": null, "graphics": null, "broll": null, "overlay": null},
+  "punch_in": {"zoom": null, "frames": null, "bezier": null, "where": null}
+ },
+ "sync": {"cut_lead_s": null, "element_lead_s": null, "cut_on_sentence_start": null, "reveal_vs_speech": null},
+ "patterns": {"vocabulary": {}, "rules": [], "stay_on_aroll": []},
+ "text": {"kinds": {}},
+ "transitions": {"aroll_to_cutaway": null, "graphic_to_graphic": null, "inside_graphic": null},
+ "sound": {"bed": null, "speech_db": null, "sfx": []},
+ "_examples": {
+  "patterns.rules": [{"when": "a number or statistic", "show": "graphics: big number card", "share": "14/16", "notes": "number highlighted, rest of sentence small"}],
+  "text.kinds": {"caption": {"reveal": "word", "stagger_f": 4, "entrance": "rise + fade", "frames": 12, "sync": "on_word", "max_lines": 2, "max_words": 6, "verbatim": true, "highlight": "accent colour on the key noun"}},
+  "sound.sfx": [{"on": "cut_into_graphics", "kind": "whoosh", "share": 0.8}]
+ }
+}
