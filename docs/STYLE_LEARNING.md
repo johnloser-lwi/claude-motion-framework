@@ -36,20 +36,40 @@ defaults; say which parts are guessed.
    alignment habits.
 5. **Characters / icons**: silhouettes recoloured with a token (CSS mask), or full-colour art? Same box size for a set.
 
-## 2. Motion (from videos)
+## 2. Motion (from videos): MEASURE it, never judge it from frames
 
-Do this when there is any reference video; it matters as much as the look.
+Do this when there is any reference video; it matters as much as the look. Video AI models (you included) cannot
+read speed from frames: studies in 2026 found even the best model answered speed questions right only 14 % of the
+time, and more frames do not help. So every timing, ease and camera value comes from the measuring tool:
 
-1. Pull frames: `ffmpeg -i ref.mp4 -vf "fps=30,scale=640:-2" frames/%04d.png`, make a contact sheet, and find each
-   event (an element entering, a camera move).
-2. **Entrance**: track one element's position per frame with `tools/track_color.py` (follows a flat colour) and read:
-   distance (px, as a fraction of H), length (frames), and the ease. `track_color.py --fit` fits a cubic-bezier to the
-   normalised curve; put it in `style/style.js` (`K.RISE = K.bez(...)`).
-3. **Text**: block fade, per word, per character? Stagger in frames, distance, length.
-4. **Camera**: scale/position of the whole frame per frame (track two far-apart features). Where is the fastest
-   frame, and what happens on screen then? Is there a steady drift between beats? Usually it already obeys
-   ANIMATION_FUNDAMENTALS section 1; note anything that differs.
-5. **Joins and exits**: hard cut, blur-behind, slide off?
+```
+.venv/bin/python tools/study_motion.py references/<clip>.mp4 [--start F --end F] --out references/motion
+```
+
+It writes `<clip>.motion.json` and `<clip>.sheet.png` and prints a summary per shot:
+- **cuts** (each shot is studied on its own; up to 3600 frames per run, so split long videos into sections);
+- **camera moves**: start/end, every speed peak ("fastest f142"), peak/average speed (steepness), 90 %-done frame,
+  total zoom (x1.08 = push-in 8 %), pan (fractions of the frame width), rotation, the fitted CSS `cubic-bezier`,
+  and the speed ratio of a second layer when the scene has parallax;
+- **elements** (camera removed): enters / exits, first and last frame, length, fastest frame, fitted bezier, fade
+  vs wipe/scale, slide direction and distance, and stagger groups (words or items N frames apart).
+
+Then:
+1. **Open the sheet** (thumbnails + speed graphs) and match each measured move to what is on screen at its fastest
+   frame (the word, the element). That pairing is the camera grammar: "push-ins peak on the new element".
+2. **Collect several examples** of each kind (entrances, pushes, pans) across clips and take the median of the
+   numbers, not one example. Record the range too.
+3. **Text**: element bars in the same row starting a steady number of frames apart = word-by-word (stagger N f);
+   one bar for the whole line = block. Fade vs wipe comes from the element's `in_place` value.
+4. **Joins and exits**: hard cut (`cuts`), blur-behind, slide off (an element that `exits`).
+5. Read the confidence: moves marked `confidence: low` (flat frames, few corners) and `minor` drifts (talking-head
+   movement, handheld) are not style. Element rows with a `note` are usually parallax layers, not entrances.
+6. `tools/track_color.py` is still there for one flat-coloured element when the automatic element pass misses it.
+
+Accuracy (tested on rendered scenes with known curves): camera peaks within 0-1 frame of the truth in the middle of a
+clip (up to 2 frames in a clip's first frames), zoom within 0.5 %, eases close to the true bezier. Element lengths are
+the VISIBLE change (2-98 %): a strong ease-out's slow tail is shorter on screen than its keyframes; reproduce the
+visible length with the fitted curve and it looks the same.
 
 ## 3. Write the style pack
 

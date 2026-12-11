@@ -172,6 +172,7 @@ Drag it into your edit. Or, if Claude is connected to DaVinci Resolve, say **"Pu
 | Redo all the videos after a change | "Re-render all the animations." |
 | Make it in real 3D, where the camera moves through the scene | "Make it in 3D." (Claude may ask to install Blender, a free 3D app) |
 | A filmed-looking 3D shot (lit scene, depth of field, haze): b-roll, a desk, a widget, a map | "Make a cinematic shot of ..." (attach a reference picture if you have one) |
+| Copy the timing of a clip you like (how fast things enter, how the camera moves) | "Make it move like this clip." (Claude measures the clip frame by frame) |
 
 ## If something goes wrong
 

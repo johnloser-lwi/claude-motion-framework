@@ -38,6 +38,8 @@ something on their machine is missing, say what it is in one plain sentence and 
 
 The user's phrases (from README.md) map to:
 - "Learn the style in references." -> learn-style skill (docs/STYLE_LEARNING.md, steps 0-4).
+- "Make it move like this clip." / "match the timing of ..." -> `.venv/bin/python tools/study_motion.py <clip>`: copy the
+  measured frames, eases and zoom into the plan and the scene (never time motion by eye).
 - "This one is approved." / "looks good" about a scene -> revise skill: `tools/check_scene.py <scene> --approve`.
 - Anything they tell you about the style in chat (sizes, colours, what they add in their edit) -> save it to
   `references/notes.md` and use it. Frame size / frame rate: if not 2560x1440 / 29.97, set `--W/--H` in style.css,
@@ -105,7 +107,8 @@ engine/      core.js (global K, style-neutral), base.css (structure only)
 style/       learned style pack (placeholder neutral until learned); STYLE.template.md; blender.json (3D values);
              checks.json (style rules the checker enforces)
 references/  EMPTY: the user drops the style here
-tools/       check_scene.py + measure_hf.cjs (rule checker), extract_palette.py, char_geometry.py, track_color.py
+tools/       check_scene.py + measure_hf.cjs (rule checker), study_motion.py (measures motion in any video),
+             extract_palette.py, char_geometry.py, track_color.py
 blender/     mg3d.py (3D MG library), cine.py (cinematic shots), rf.py (final render, GPU only), render_parallel.py (N processes + ProRes)
 project/     package.json, _template/, _starter/, mk.sh, sync.sh, ss_render.py, ss_all.sh, sheet.sh, renders/,
              blender/<scene>/ (3D scenes) + blender/previews/

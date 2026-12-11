@@ -12,6 +12,8 @@
       "Bash(npx hyperframes:*)",
       "Bash(npm install:*)",
       "Bash(node tools/measure_hf.cjs:*)",
+      "Bash(.venv/bin/python tools/study_motion.py:*)",
+      "Bash(python3 tools/study_motion.py:*)",
       "Bash(ffmpeg:*)",
       "Bash(ffprobe:*)",
       "Bash(/Applications/Blender.app/Contents/MacOS/Blender:*)"

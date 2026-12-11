@@ -8,8 +8,10 @@ description: Learn a new MG style from the files in references/ (stills, videos,
 Follow `docs/STYLE_LEARNING.md` steps 0-4. On top of it:
 
 1. **Measure, don't guess.** Sizes, positions, colours (tools/extract_palette.py), character geometry
-   (tools/char_geometry.py), motion (tools/track_color.py on videos: entrance lengths, ease shape, stagger, camera
-   scale per frame, where each move is fastest). Every value in STYLE.md cites its source or says "guess".
+   (tools/char_geometry.py). **Motion only from `tools/study_motion.py`** (STYLE_LEARNING.md section 2): run it on
+   every reference clip with animation, open each `.sheet.png`, pair every measured move with what is on screen at
+   its fastest frame, and take medians over several examples. Never write a duration, ease, stagger or camera value
+   from looking at frames: you cannot see speed. Every value in STYLE.md cites its source (clip + frames, or "guess").
 2. **Fill all three style files:**
    - `style/style.css` + `style/style.js` (2D look and eases), `style/STYLE.md` (in words, with sources);
    - `style/blender.json` (3D: palette, fonts per role, depths, camera curves, entrance, shadows);

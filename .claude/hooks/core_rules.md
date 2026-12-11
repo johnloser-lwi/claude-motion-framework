@@ -1,6 +1,8 @@
 MOTION FRAMEWORK RULES (injected by a hook on every message; the checker enforces them, renders refuse until PASS)
 - Style first: the look, text entrance modes, timings and camera habits come from style/STYLE.md, style/checks.json
   (and style/blender.json for 3D). Never import another client's look, never use a placeholder style for production.
+- You cannot see speed in frames. Any timing, ease, stagger or camera value taken from a video (a reference, or the
+  user's "make it move like this clip") comes from tools/study_motion.py, never from looking at stills.
 - Every scene starts with plan.json: events (frame each thing first appears, from the VO) and every camera move with
   the event it peaks on. Build to the plan, then run: python3 tools/check_scene.py <scene folder>.
 - General rules: every camera move fastest on its event; no unplanned camera move; no still frame; everything inside
