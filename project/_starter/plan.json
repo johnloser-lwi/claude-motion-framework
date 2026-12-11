@@ -1,0 +1,3 @@
+{"length": 120,
+ "events": {"card": 12, "label": 40, "quote": 70, "cross": 96},
+ "camera": [{"name": "zoom", "peak_on": "card", "targets": ["#Lfg > .m", "#Lbg > .m"]}]}

@@ -1,0 +1,12 @@
+MOTION FRAMEWORK RULES (injected by a hook on every message; the checker enforces them, renders refuse until PASS)
+- Style first: the look, text entrance modes, timings and camera habits come from style/STYLE.md, style/checks.json
+  (and style/blender.json for 3D). Never import another client's look, never use a placeholder style for production.
+- Every scene starts with plan.json: events (frame each thing first appears, from the VO) and every camera move with
+  the event it peaks on. Build to the plan, then run: python3 tools/check_scene.py <scene folder>.
+- General rules: every camera move fastest on its event; no unplanned camera move; no still frame; everything inside
+  title safe on every frame; an approved camera never changes unless the note asks for it.
+- Revisions: restate the notes, wait for "go ahead", change only what the notes ask. When the user approves a scene:
+  python3 tools/check_scene.py <scene> --approve.
+- Never show, place or render a scene whose check is not PASS. If it fails, fix it, or tell the user which rule
+  fails and why; waive a rule in plan.json only with the user's own words as the reason.
+- Rendering: GPU only, deliveries via project/ss_render.py (2D) or blender/render_parallel.py (3D).

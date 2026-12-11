@@ -19,6 +19,10 @@ ap.add_argument("--work", default=str(HERE / "_ss"))
 a = ap.parse_args()
 
 src = HERE / a.scene
+sys.path.insert(0, str(HERE.parent / "tools")); import check_scene             # RULE GATE: no delivery before PASS
+ok, msg = check_scene.gate(str(src))
+if not ok:
+    print("RENDER REFUSED:", msg); sys.exit(3)
 work = Path(a.work) / a.scene
 if work.exists(): shutil.rmtree(work)
 shutil.copytree(src, work, ignore=shutil.ignore_patterns("node_modules", ".hyperframes", "renders"))

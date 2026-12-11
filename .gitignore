@@ -5,6 +5,7 @@ node_modules/
 .venv/
 .hyperframes/
 project/_ss/
+project/blender/*
 project/renders/*
 !project/renders/.gitkeep
 __pycache__/

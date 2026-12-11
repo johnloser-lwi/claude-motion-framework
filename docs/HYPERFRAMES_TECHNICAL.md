@@ -104,6 +104,10 @@ Look at frames, not just the check:
 
 ## 5. Verify camera peaks
 
+`python3 tools/check_scene.py <scene>` measures every planned camera move in headless Chrome and checks its fastest
+frame against the event in plan.json (also still frames, title safe, entrances). The snippet below is a quick test of
+a curve on its own.
+
 ```bash
 node -e 'global.window={};global.document={documentElement:{dataset:{}},querySelectorAll:()=>[]};
 require("./engine/core.js");const K=window.K;const L=111,P=26,e=K.peakEase(P/L);let b=0,bf=0;

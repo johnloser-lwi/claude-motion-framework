@@ -1,0 +1,103 @@
+{
+ "_note": "PLACEHOLDER 3D style: plain neutral values so the tools run, NOT a look. Every value is replaced by what is measured from references/ (docs/STYLE_LEARNING.md) and cited in STYLE.md. Missing keys fall back to blender/mg3d.py DEFAULT_STYLE (same placeholders).",
+ "W": 2560,
+ "H": 1440,
+ "fps": 29.97,
+ "preview_scale": 0.5,
+ "preview_samples": 16,
+ "palette": {
+  "ground": "#2a2a2a",
+  "primary": "#e8e8e8",
+  "accent": "#4aa3ff",
+  "text": "#ffffff",
+  "text-2": "#b8b8b8",
+  "shadow": "#000000"
+ },
+ "fonts": {},
+ "txt_scale": 1.3,
+ "depth": {
+  "hero": 0.0,
+  "text": -5.0,
+  "quote": -20.0,
+  "group_back": -1.0,
+  "front": 5.0,
+  "icon": -15.0,
+  "bg": -150.0
+ },
+ "safe": 0.1,
+ "title_safe_x": 0.10,
+ "image_shadow": [
+  12,
+  12,
+  20,
+  0.5
+ ],
+ "icon_shadow": [
+  8,
+  8,
+  14,
+  0.5
+ ],
+ "text_shadow": [
+  4,
+  5,
+  0.5
+ ],
+ "soft_text_shadow": true,
+ "shadow_blur": 0.06,
+ "shadow_big": 150,
+ "entrance": {
+  "rise_px": 80,
+  "frames": 45,
+  "ease": [
+   0.22,
+   1.0,
+   0.36,
+   1.0
+  ]
+ },
+ "text_block": {
+  "frames": 30,
+  "rise_px": null
+ },
+ "text_words": {
+  "frames": 30,
+  "stagger": 4,
+  "rise_px": 40
+ },
+ "curves": {
+  "LANDING": [
+   0.0,
+   0.0,
+   0.58,
+   1.0
+  ],
+  "S": [
+   0.65,
+   0.0,
+   0.35,
+   1.0
+  ],
+  "PUSH": [
+   0.65,
+   0.0,
+   0.35,
+   1.0
+  ],
+  "REVEAL": [
+   0.65,
+   0.0,
+   0.35,
+   1.0
+  ],
+  "SLIDE": [
+   0.65,
+   0.0,
+   0.35,
+   1.0
+  ]
+ },
+ "land_zoom": 1.05,
+ "land_min_frames": 0,
+ "background": null
+}

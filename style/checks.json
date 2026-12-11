@@ -1,0 +1,14 @@
+{
+ "_note": "Style-specific values the checker enforces (tools/check_scene.py). Empty = not checked until the style is learned. Fill them from the references during style learning (docs/STYLE_LEARNING.md) and when the user states a rule; cite the source in STYLE.md.",
+ "peak_tolerance": [0, 1],
+ "safe": 0.10,
+ "safe_selectors": [".txt", ".quote", ".w", ".icon", ".sil", "[data-safe]"],
+ "entrance_frames": {},
+ "text_modes": {},
+ "max_event_moves": null,
+ "_examples": {
+  "entrance_frames": {"*": [45, 60], "quote": [25, 35]},
+  "text_modes": {"quote": "words", "txt": "block"},
+  "max_event_moves": 3
+ }
+}

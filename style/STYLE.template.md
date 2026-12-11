@@ -40,6 +40,18 @@ Silhouette + recolour token, or full colour? Files and K.CH geometry.
 | Strike / draw ease, length | | |
 | Joins / exits | | |
 
+## 3D (Blender) values (style/blender.json)
+| Thing | Value | Source |
+|---|---|---|
+| Depths: hero / text / quote / group back / front / icons / bg | | |
+| Opening move (none / pull-out / push-in, amount, length) | | |
+| Event move curves (bezier, peak, speed), typical move %, direction habits, moves per scene | | |
+| Content moves allowed (e.g. an element sliding aside), when | | |
+| Entrance (rise px, frames, ease) | | |
+| Text block / word timing (frames, stagger, rise) | | |
+| Shadows (image, icon, text blur %) | | |
+| Measured layout per scene type (sizes, positions at the settled framing) | | |
+
 ## Timeline layers (not baked)
 What the editor puts above the MG (texture, grain, glow), and on which track.
 

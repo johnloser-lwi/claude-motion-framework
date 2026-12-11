@@ -60,10 +60,16 @@ style/
   style.js       eases + defaults + K.CH character geometry
   fonts/ *.ttf   (referenced from style.css as url("fonts/X.ttf"))
   *.png          characters / icons / textures used as masks or images
+  checks.json    the style's checkable rules (entrance lengths per role, text modes, max moves, peak tolerance):
+                 the checker enforces them from then on. Only what the references or the user clearly show.
+  blender.json   the same look for 3D builds: palette, font files per role, depths, camera curves, shadows,
+                 entrance (docs/BLENDER_TECHNICAL.md). If the references are 3D/parallax comps, measure camera
+                 curves (peak position, peak speed) and depth separation from them.
 ```
 
 Rules:
-- Scenes use **tokens only** (`var(--accent)`), never raw hex. A palette change is then one edit.
+- Scenes use **tokens only** (`var(--accent)`, palette names in blender.json), never raw hex. A palette change is
+  then one edit.
 - Every number in STYLE.md cites where it came from (`ref_03.png`, `intro.mp4 f 112-171`), or says "guess".
 - Anything the style does differently from ANIMATION_FUNDAMENTALS goes under "Deviations" in STYLE.md, with the
   user's confirmation.

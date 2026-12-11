@@ -1,4 +1,4 @@
-// MG Framework engine: style-NEUTRAL animation helpers (global `K`). Deterministic, no plugins, GSAP only.
+// Motion Framework engine: style-NEUTRAL animation helpers (global `K`). Deterministic, no plugins, GSAP only.
 // Everything that is a LOOK (colours, fonts, eases that copy a house tool, shadows, character geometry) lives in
 // style/style.js + style/style.css, which load AFTER this file and may override any K.* value.
 // Frames: every time is in timeline frames; K.f(n) converts to seconds. Frame rate: <html data-fps="29.97"> (default).
@@ -45,7 +45,7 @@
       tl.fromTo(el, { y: o.dy ?? K.RISE_DY, opacity: 0, scale: o.s0 ?? 1 },
         { y: 0, opacity: 1, scale: 1, duration: K.f(o.n ?? K.RISE_N), ease: o.ease ?? K.RISE }, K.f(at));
     },
-    // NON-QUOTE text: the whole label fades up as one block (never word by word)
+    // whole text block fades up at once (which texts use it is style: see style/STYLE.md)
     block(tl, el, at, o = {}) {
       tl.fromTo(el, { y: o.dy ?? K.BLOCK_DY, opacity: 0 },
         { y: 0, opacity: 1, duration: K.f(o.n ?? K.BLOCK_N), ease: o.ease ?? K.WORD }, K.f(at));
@@ -58,10 +58,12 @@
 
     // ---- CAMERA. The default move: ONE move keyed on startF and endF (normally the comp's first and last frame),
     // shaped by an asymmetric S-curve whose fastest frame is peakF (= the first frame of an on-screen event).
-    // Speed profile sin^4 up to the peak, cos^4 after: starts accelerating on frame startF, peak ~2.7x average.
+    // Speed profile sin^4 up to the peak, cos^4 after, on top of a small floor (K.CAM_FLOOR of the peak speed) so the
+    // first and last frames still move visibly (pure sin^4 left frames 1-2 under 0.01 px = still). Peak ~2.6x average.
+    CAM_FLOOR: 0.03,
     peakEase(tp) {
-      const N = 2000, c = new Float64Array(N + 1);
-      const v = (t) => t <= tp ? Math.sin(Math.PI / 2 * t / tp) ** 4 : Math.cos(Math.PI / 2 * (t - tp) / (1 - tp)) ** 4;
+      const N = 2000, c = new Float64Array(N + 1), fl = K.CAM_FLOOR;
+      const v = (t) => fl + (1 - fl) * (t <= tp ? Math.sin(Math.PI / 2 * t / tp) ** 4 : Math.cos(Math.PI / 2 * (t - tp) / (1 - tp)) ** 4);
       for (let i = 1; i <= N; i++) c[i] = c[i - 1] + v((i - 0.5) / N) / N;
       for (let i = 0; i <= N; i++) c[i] /= c[N];
       return (x) => { if (x <= 0) return 0; if (x >= 1) return 1; const u = x * N, i = Math.floor(u); return c[i] + (c[i + 1] - c[i]) * (u - i); };

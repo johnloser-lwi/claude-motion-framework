@@ -15,7 +15,7 @@ got a revision note.
    ```js
    K.span(tl, "#zoom", { scale: 1 }, { scale: 1.17 }, 0, L, 26);   // fastest on frame 26, when the quote starts
    ```
-3. **Steep S-curve.** A soft ease (peak speed under ~2.5x the average) reads as linear. `K.peakEase` peaks ~2.7x,
+3. **Steep S-curve.** A soft ease (peak speed under ~2.5x the average) reads as linear. `K.peakEase` peaks ~2.5x (with a 3 % speed floor so the first and last frames still move),
    `K.CAM` ~4x.
 4. **No camera pulse per element.** One S-curve on the big beat, then a slow steady linear drift (`K.steady`) until
    the next big beat. Several pulses read as "stuttery".
@@ -53,8 +53,8 @@ got a revision note.
 
 ## 5. Text
 
-- **Labels** (non-quote text) fade up as **one block** (`K.block`), never word by word.
-- **Quotes** rise word by word (`K.words`), centred lines, max ~3 lines.
+- How each kind of text enters (whole block, word by word, character by character) and how many lines it may take
+  is **style**: learn it into STYLE.md, then apply it the same way in every scene.
 - Text is set in the style's own fonts, loaded from local files. Never rely on system fonts.
 - When the user names a weight ("lighter"), step one weight (ExtraBold -> SemiBold), not a different family.
 
@@ -70,3 +70,16 @@ got a revision note.
 - Collect each note, restate it in concrete terms (frames, sizes, which element), and apply only on the user's go.
 - A request for a small addition is an **addition**. Never redo an approved move to make room for it.
 - When a note reveals a pattern, fix every scene built the same way and say so.
+
+## 8. Real 3D (Blender builds, docs/BLENDER_TECHNICAL.md)
+
+- **Elements are fixed in space; the camera moves.** Parallax comes from depth, not from animating positions.
+  Elements get their entrance and exit; a style may allow a rare content move (learned, never assumed).
+- **Compose first, then the camera.** Place everything at the settled framing, then plan moves between framings.
+- **Depth makes the composition**: the focal element nearest, supporting text and icons behind, background far.
+- Sections 1, 4 and 5 hold in 3D too: every frame moves, every move peaks on a real on-screen event (verify the
+  measured peaks).
+- **Title safe on every frame**, including during moves (checked numerically, not on one frame).
+- **Only change what a note asks for.** A note that doesn't mention the camera keeps the camera exactly.
+- How the camera behaves (opening move, push-ins vs pull-outs, how many moves, sideways travel) is **style**:
+  learn it from the references into STYLE.md.

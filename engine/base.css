@@ -1,4 +1,4 @@
-/* MG Framework engine: structural CSS only (no colours, fonts or shadows: those are style tokens in style/style.css) */
+/* Motion Framework engine: structural CSS only (no colours, fonts or shadows: those are style tokens in style/style.css) */
 * { margin: 0; padding: 0; box-sizing: border-box; }
 html, body { width: var(--W, 2560px); height: var(--H, 1440px); overflow: hidden; background: var(--ground, #222); }
 #root { position: relative; width: var(--W, 2560px); height: var(--H, 1440px); overflow: hidden; }

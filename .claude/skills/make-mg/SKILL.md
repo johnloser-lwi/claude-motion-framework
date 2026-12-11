@@ -1,0 +1,49 @@
+---
+name: make-mg
+description: Build one motion graphic (MG) scene in this framework, 2D (HyperFrames) or 3D (Blender), from a marker, a script beat or the user's description, through plan, build, rule check and delivery render. Use whenever the user asks for a new animation, "make the animation for the marker at ...", "make it in 3D", or to rebuild a scene from scratch.
+---
+
+# Make an MG
+
+Work through these steps in order. Don't skip the plan or the check: renders refuse to run without a passing check.
+
+## 1. Read before building
+- `style/STYLE.md` (the look and the style's motion habits), `style/checks.json` (the style rules the checker
+  enforces), `docs/ANIMATION_FUNDAMENTALS.md`. 3D: `style/blender.json` + `docs/BLENDER_TECHNICAL.md`; 2D:
+  `docs/HYPERFRAMES_TECHNICAL.md`.
+- No STYLE.md yet = the style isn't learned: say so and offer the learn-style skill. Never build production MGs on the
+  placeholder look.
+- If the user named an earlier approved scene as the model, open it and copy its structure.
+
+## 2. Plan (plan.json in the scene folder, before any build code)
+- Get the words and their frames (marker + transcript, or the user's timings; convert seconds to frames).
+- Write `plan.json`:
+  ```json
+  {"length": 150,
+   "events": {"start": 0, "hero": 6, "quote": 40, "last_line": 96},
+   "camera": [{"name": "push", "peak_on": "quote", "targets": ["#Lfg > .m", "#Lbg > .m"]}]}
+  ```
+  - events = the frame each thing first appears on screen (a few frames before the word that names it).
+  - camera = every camera move, the event it peaks on, and (2D) the depth-layer elements it animates. 3D: the
+    move names you pass to `s.move()` / `s.land()` ("land").
+  - Camera habits (how many moves, which direction, an opening move or not) come from STYLE.md.
+- Show the user the plan in a few plain lines (what appears when, what the camera does) when the brief left room for
+  interpretation; otherwise go on.
+
+## 3. Build
+- 2D: `cd project && ./mk.sh <scene>` (copies the starter page and plan), edit `index.html` with style tokens only.
+- 3D: `project/blender/<scene>/build.py` with `blender/mg3d.py`, run `Blender -b --python build.py`.
+- Put each event at its plan frame and each move's peak on its event (`K.span(..., peakF)`, `s.move(name, peak, ...)`).
+
+## 4. Check (until PASS)
+`python3 tools/check_scene.py <scene folder>`. For each FAIL, fix the scene (or the plan, if the plan was wrong),
+then re-run. Then look at frames anyway: first frame of each reveal, the last frame, anything near an edge, and
+measure composition against STYLE.md (sizes, positions, gaps). The checker can't judge taste; you still must.
+A rule may be waived in plan.json only with the user's own words as the reason.
+
+## 5. Deliver
+- 2D: `python3 project/ss_render.py <scene> <Name>` → `project/renders/<Name>.mov`.
+- 3D: preview from `finish()` for review; finals with `python3 blender/render_parallel.py project/blender --procs 6
+  --out project/renders` only after the user approves the animation.
+- Tell the user in plain words where it is. Place it on the timeline if asked (HYPERFRAMES_TECHNICAL.md 7).
+- Log the scene in `project/README.md`: events, camera peaks, check result.

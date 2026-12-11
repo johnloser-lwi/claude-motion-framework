@@ -1,0 +1,34 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(python3 tools/check_scene.py:*)",
+      "Bash(python3 ../tools/check_scene.py:*)",
+      "Bash(python3 ss_render.py:*)",
+      "Bash(python3 blender/render_parallel.py:*)",
+      "Bash(./mk.sh:*)",
+      "Bash(./sync.sh:*)",
+      "Bash(./sheet.sh:*)",
+      "Bash(./ss_all.sh:*)",
+      "Bash(npx hyperframes:*)",
+      "Bash(npm install:*)",
+      "Bash(node tools/measure_hf.cjs:*)",
+      "Bash(ffmpeg:*)",
+      "Bash(ffprobe:*)",
+      "Bash(/Applications/Blender.app/Contents/MacOS/Blender:*)"
+    ]
+  },
+  "hooks": {
+    "UserPromptSubmit": [
+      {"hooks": [{"type": "command", "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/rules_reminder.py\""}]}
+    ],
+    "PreToolUse": [
+      {"matcher": "Bash", "hooks": [{"type": "command", "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/gate_render.py\""}]}
+    ],
+    "PostToolUse": [
+      {"matcher": "Edit|Write|MultiEdit", "hooks": [{"type": "command", "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/scene_changed.py\""}]}
+    ],
+    "Stop": [
+      {"hooks": [{"type": "command", "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/stop_check.py\""}]}
+    ]
+  }
+}
