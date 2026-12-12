@@ -7,9 +7,15 @@
    their events, no unplanned move, no still frame, title safe, approved camera unchanged, the style's checkable
    rules), then frames looked at and measured (first frame of each reveal, last frame, any text near an edge).
 4. **Deliver** with `ss_render.py` (never 1x H.264) and place it where the user reviews.
-5. **Feedback**: the user sends notes one at a time, often as marked-up screenshots.
+5. **Feedback**: the user leaves notes on the **review page** (`tools/review_server.py`, http://localhost:8765):
+   each note is pinned to a frame or a frame range, may carry a drawing, and has a snapshot PNG of the frame as they
+   saw it. `python3 tools/review_notes.py` lists the open ones; look at every snapshot. Notes can also arrive in chat,
+   often as marked-up screenshots.
    - Restate each note concretely (frame numbers, sizes, which element, which way). Don't apply yet.
-   - Apply all collected notes when the user says go.
+   - Apply all collected notes when the user says go. Re-deliver as `<Name>_r2`, `_r3` ... so the review page stacks
+     the versions, then answer each page note with what changed and its new frame
+     (`review_notes.py reply <file> <id> "..." --done`).
+   - The page's **Approved** status is the user saying "approved": run the approve step (6) for that scene.
    - An "add X" note is an addition: never redo an approved move to make room for it.
    - A note that reveals a pattern: fix it in every scene built the same way, say so, and write the rule down
      (STYLE.md for look, ANIMATION_FUNDAMENTALS.md for motion).

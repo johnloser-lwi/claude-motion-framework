@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Review</title>
+<link rel="stylesheet" href="/ui/app.css">
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="#/">Review</a>
+  <div class="crumbs" id="crumbs"></div>
+  <div class="grow"></div>
+  <div class="status-group" id="statusGroup" hidden>
+    <button data-status="needs_review">Needs review</button>
+    <button data-status="changes">Changes needed</button>
+    <button data-status="approved">Approved</button>
+  </div>
+  <button class="who" id="whoBtn" title="Change your name"></button>
+</header>
+
+<!-- Library -->
+<main id="library" class="library" hidden>
+  <div class="lib-bar">
+    <div class="tabs" id="libTabs">
+      <button data-f="all" class="on">All <span></span></button>
+      <button data-f="needs_review">Needs review <span></span></button>
+      <button data-f="changes">Changes needed <span></span></button>
+      <button data-f="approved">Approved <span></span></button>
+    </div>
+    <div class="grow"></div>
+    <input id="libSearch" type="search" placeholder="Search names">
+  </div>
+  <div class="grid" id="grid"></div>
+  <p class="empty" id="libEmpty" hidden>Nothing to review yet. Renders and designs show up here as soon as they are saved.</p>
+</main>
+
+<!-- Player -->
+<main id="player" class="player" hidden>
+  <section class="viewer-col">
+    <div class="viewer" id="viewer">
+      <div class="stage" id="stage">
+        <video id="video" playsinline preload="auto"></video>
+        <img id="image" alt="" draggable="false" hidden>
+        <canvas id="ink"></canvas>
+      </div>
+      <div class="busy" id="busy" hidden><div class="busy-box"><div class="spinner"></div><p id="busyText">Preparing preview…</p><div class="bar"><i id="busyBar"></i></div></div></div>
+      <div class="drawbar" id="drawbar">
+        <button data-tool="pen" title="Pen (P)">✎</button>
+        <button data-tool="arrow" title="Arrow (A)">➚</button>
+        <button data-tool="rect" title="Box (R)">▢</button>
+        <button data-tool="ellipse" title="Circle (E)">◯</button>
+        <span class="sep"></span>
+        <button class="sw" data-color="#ff3b30" style="--c:#ff3b30"></button>
+        <button class="sw" data-color="#ffcc00" style="--c:#ffcc00"></button>
+        <button class="sw" data-color="#34c759" style="--c:#34c759"></button>
+        <button class="sw" data-color="#0a84ff" style="--c:#0a84ff"></button>
+        <button class="sw" data-color="#ffffff" style="--c:#ffffff"></button>
+        <span class="sep"></span>
+        <button id="undoInk" title="Undo (Cmd-Z)">↶</button>
+        <button id="clearInk" title="Clear drawing">✕</button>
+      </div>
+    </div>
+    <div class="transport" id="transport">
+      <button id="playBtn" class="play" title="Play / pause (Space)">▶</button>
+      <button id="prevF" title="Back one frame (←)">⏮︎</button>
+      <button id="nextF" title="Forward one frame (→)">⏭︎</button>
+      <div class="clock"><b id="frameNow">f 0</b><span id="tcNow">00:00:00</span><span class="dim" id="frameTotal"></span></div>
+      <div class="grow"></div>
+      <span class="range-tag" id="rangeTag" hidden></span>
+      <button id="loopBtn" title="Loop the marked range (L when range set)">⟲</button>
+      <select id="speed" title="Speed"><option value="0.25">¼×</option><option value="0.5">½×</option><option value="1" selected>1×</option><option value="2">2×</option></select>
+      <button id="muteBtn" title="Sound on/off (M)">🔊</button>
+      <button id="drawBtn" class="draw-toggle" title="Draw on the frame (D)">✎ Draw</button>
+    </div>
+    <div class="timeline" id="timeline">
+      <div class="track" id="track">
+        <div class="range" id="rangeBar" hidden></div>
+        <div class="fill" id="fill"></div>
+        <div class="markers" id="markers"></div>
+        <div class="head" id="head"></div>
+        <div class="hover" id="hoverTip" hidden></div>
+      </div>
+    </div>
+    <p class="keys">Space play · ←/→ one frame · Shift+←/→ ten frames · I / O mark a range · X clear range · D draw · C comment · Cmd+Enter send</p>
+  </section>
+
+  <aside class="side">
+    <div class="side-head">
+      <b>Comments</b><span id="cCount" class="dim"></span>
+      <div class="grow"></div>
+      <label class="chk"><input type="checkbox" id="showResolved"> show done</label>
+    </div>
+    <div class="clist" id="clist"></div>
+    <form class="composer" id="composer">
+      <div class="at" id="composerAt"></div>
+      <textarea id="ctext" rows="3" placeholder="Leave a note at this frame…"></textarea>
+      <div class="composer-row">
+        <span class="dim" id="inkNote"></span>
+        <div class="grow"></div>
+        <button type="submit" class="primary" id="sendBtn">Comment</button>
+      </div>
+    </form>
+  </aside>
+</main>
+
+<dialog id="nameDlg">
+  <form method="dialog">
+    <p>What name should your notes show?</p>
+    <input id="nameInput" required maxlength="60" placeholder="Your name">
+    <menu><button class="primary" value="ok">Save</button></menu>
+  </form>
+</dialog>
+
+<script src="/ui/app.js"></script>
+</body>
+</html>

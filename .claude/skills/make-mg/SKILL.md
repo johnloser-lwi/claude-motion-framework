@@ -45,5 +45,6 @@ A rule may be waived in plan.json only with the user's own words as the reason.
 - 2D: `python3 project/ss_render.py <scene> <Name>` → `project/renders/<Name>.mov`.
 - 3D: preview from `finish()` for review; finals with `python3 blender/render_parallel.py project/blender --procs 6
   --out project/renders` only after the user approves the animation.
-- Tell the user in plain words where it is. Place it on the timeline if asked (HYPERFRAMES_TECHNICAL.md 7).
+- Tell the user in plain words where it is, and that it is on the review page (start `tools/review_server.py` if
+  it isn't running). Place it on the timeline if asked (HYPERFRAMES_TECHNICAL.md 7).
 - Log the scene in `project/README.md`: events, camera peaks, check result.

@@ -56,6 +56,11 @@ The user's phrases (from README.md) map to:
   Tell them it is ready in project > renders, in plain words.
 - "Make the animation for the yellow marker at <timecode>" -> read the marker, length and words from Resolve.
 - "Put it on the timeline." -> HYPERFRAMES_TECHNICAL.md section 7.
+- "Open the review page." -> start `python3 tools/review_server.py` in the background (default roots:
+  project/renders + project/blender/previews; add `--root` for any other folder they want reviewed; skip if it
+  already answers on http://localhost:8765), then open http://localhost:8765 for them in the browser.
+- "I left notes on the review page." -> `python3 tools/review_notes.py`: read every open note AND look at its
+  snapshot PNG (the reviewer's drawing is often the note); restate them (revise skill).
 - "go ahead" -> apply the collected review notes.
 - "Re-render all the animations." -> project/ss_all.sh (3D: blender/render_parallel.py, docs/BLENDER_TECHNICAL.md 7).
 - "Make it in 3D." / "with parallax" -> build the scene with blender/mg3d.py (docs/BLENDER_TECHNICAL.md): preview at
@@ -112,6 +117,7 @@ CLAUDE.md, README.md
 docs/        ANIMATION_FUNDAMENTALS, STYLE_LEARNING (the study process), HYPERFRAMES_TECHNICAL, BLENDER_TECHNICAL,
              REVIEW_WORKFLOW; study/ = BRIEF.md (shared by the track agents) + one guide per track (look, motion,
              text, patterns, pacing, sound)
+review/      the review page (index.html, app.js, app.css; no build step), served by tools/review_server.py
 engine/      core.js (global K, style-neutral), base.css (structure only)
 style/       learned style pack (placeholder neutral until learned); STYLE.template.md; edit.template.json (edit
              rules: pacing, sync, patterns, text kinds, sound); blender.json (3D values); checks.json (checker rules)
@@ -119,7 +125,8 @@ references/  EMPTY: the user drops the style here
 tools/       check_scene.py + measure_hf.cjs (rule checker), study_motion.py (measures motion in any clip),
              study_video.py (whole finished videos: cuts, shot types, stills, motion per graphics section),
              transcribe.py (words + times), study_audio.py (music bed, sound events), study_edit.py (joins it all:
-             pacing, sync, TIMELINE.md), compare_plan.py (held-out edit test), extract_palette.py,
+             pacing, sync, TIMELINE.md), compare_plan.py (held-out edit test), review_server.py + review_notes.py
+             (review page: frame-pinned notes with drawings, stored next to each file), extract_palette.py,
              char_geometry.py, track_color.py
 blender/     mg3d.py (3D MG library), cine.py (cinematic shots), rf.py (final render, GPU only), render_parallel.py (N processes + ProRes)
 project/     package.json, _template/, _starter/, mk.sh, sync.sh, ss_render.py, ss_all.sh, sheet.sh, renders/,

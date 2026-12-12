@@ -126,7 +126,8 @@ Tell Claude what looks different, in plain words:
 - "The text is too big."
 - "Things move in faster than that in the reference."
 
-The best way to give a note is a **screenshot with red marks** on it. Drag it into the chat and add a sentence.
+The best way to give a note is on the **review page** (see step 9): pause on the frame, draw on it, type a
+sentence. A screenshot with red marks dragged into the chat works too.
 
 Claude repeats your notes back to you and **doesn't change anything until you say "go ahead"**.
 
@@ -167,10 +168,21 @@ Drag it into your edit. Or, if Claude is connected to DaVinci Resolve, say **"Pu
 
 ## 9. Give notes
 
-1. Watch it. For each problem, take a screenshot, mark it in red, and send it with a short note:
-   "too slow here", "start in the middle", "these are too far apart".
-2. Send as many notes as you like. Claude repeats each one back but **waits**.
-3. When you're done, type **"go ahead"**. Claude fixes everything and replaces the video.
+Type **"Open the review page."** A page opens in your browser with every video and picture Claude made, like
+frame.io:
+
+- Press **play**, or step **one frame** at a time with the arrow keys. Pause where something is wrong.
+- Click **Draw** and circle it, point an arrow at it, or scribble on it.
+- Type a short note ("too slow here", "start in the middle") and press **Comment**. The note is pinned to that
+  exact frame. To note a stretch of time, press **I** at its start and **O** at its end first.
+- Mark each video **Changes needed** or **Approved** at the top.
+
+Then:
+
+1. Tell Claude **"I left notes on the review page."** (Or skip the page: send screenshots with red marks in the chat.)
+2. Claude repeats each note back but **waits**.
+3. When you're done, type **"go ahead"**. Claude fixes everything and puts the new version on the review page
+   next to the old one (r2, r3 ...), and answers each note there.
 4. If you only want something **added** ("add a small zoom out at the end"), say so. Claude won't redo the parts you
    already liked.
 
@@ -184,6 +196,8 @@ Drag it into your edit. Or, if Claude is connected to DaVinci Resolve, say **"Pu
 | Learn how an editor edits (patterns, pacing, sound), not only the graphics | "Study how this editor edits." (whole videos in videos) |
 | Lock in the look | "The style is approved." |
 | A new animation | "Make an animation called ... " (see step 7) |
+| Review videos and pictures, draw on frames, leave notes | "Open the review page." |
+| Have Claude read your notes from the page | "I left notes on the review page." |
 | Apply your notes | "go ahead" |
 | Lock in an animation you like | "This one is approved." |
 | Change the look everywhere | "Make all the gold a bit darker." (or any look change) |
