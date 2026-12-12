@@ -6,7 +6,11 @@ layout inside a scale(2) wrapper, renders it as ProRes 4444, then shrinks it to 
 renders/<out>.mov (ProRes 4444, full-resolution colour, alpha kept). The scene's own index.html is not touched.
 Why: a plain 1x render stair-steps diagonals (they crawl under zooms) and H.264 4:2:0 fringes coloured edges.
 
-usage: ss_render.py SCENE OUT_BASENAME [--fps 30000/1001] [--work DIR]
+Sound: the timeline's own audio under the scene's span is added by default once the project has
+timeline_audio.json and the scene's plan.json has "at" (tools/timeline_audio.py). --no-audio leaves it silent,
+--audio asks for it even when the project default is off.
+
+usage: ss_render.py SCENE OUT_BASENAME [--fps 30000/1001] [--work DIR] [--audio | --no-audio]
 """
 import argparse, re, shutil, subprocess, sys
 from pathlib import Path
@@ -16,6 +20,8 @@ ap = argparse.ArgumentParser()
 ap.add_argument("scene"); ap.add_argument("out")
 ap.add_argument("--fps", default="30000/1001")
 ap.add_argument("--work", default=str(HERE / "_ss"))
+ap.add_argument("--audio", dest="audio", action="store_true", default=None, help="add the timeline audio")
+ap.add_argument("--no-audio", dest="audio", action="store_false", help="leave the render silent")
 a = ap.parse_args()
 
 src = HERE / a.scene
@@ -58,4 +64,6 @@ subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(raw),
 n = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v", "-count_frames", "-show_entries",
                     "stream=nb_read_frames,width,height", "-of", "csv=p=0", str(out)], capture_output=True, text=True).stdout.strip()
 raw.unlink()
-print(f"{a.scene} -> {out.name}: {n}")
+import timeline_audio
+snd = timeline_audio.apply(str(out), str(src), want=a.audio, log=lambda m: None)
+print(f"{a.scene} -> {out.name}: {n}  {snd}")

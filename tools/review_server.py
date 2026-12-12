@@ -411,6 +411,8 @@ class Handler(BaseHTTPRequestHandler):
         path = unquote(u.path)
         try:
             data = self.body_json()
+            if path == "/api/status" and isinstance(data.get("ids"), list):
+                return self.batch_status(data)
             root, p, _ = resolve_id(data.get("id", ""))
         except (ValueError, json.JSONDecodeError) as e:
             return self.fail(400, str(e))
@@ -475,6 +477,24 @@ class Handler(BaseHTTPRequestHandler):
                 return self.fail(404, "not found")
             save_review(p, rev)
         return self.send_json({"ok": True, "review": rev})
+
+    def batch_status(self, data):
+        """{ids: [...], status, author}: set the same status on many files (library multi-select)."""
+        st = data.get("status")
+        if st not in STATUSES:
+            return self.fail(400, "bad status")
+        files = [resolve_id(i)[1] for i in data["ids"][:2000]]   # all ids valid, or nothing is written
+        by = str(data.get("author") or "")[:60]
+        with LOCK:
+            for p in files:
+                rev = load_review(p)
+                rev.setdefault("comments", [])
+                if rev.get("status") == st:
+                    continue
+                rev["status"] = st
+                rev.setdefault("history", []).append({"status": st, "by": by, "at": now()})
+                save_review(p, rev)
+        return self.send_json({"ok": True, "changed": len(files)})
 
 
 def main():

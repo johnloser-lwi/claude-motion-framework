@@ -30,8 +30,19 @@
     </div>
     <div class="grow"></div>
     <input id="libSearch" type="search" placeholder="Search names">
+    <button id="selBtn" title="Pick several clips to change their status at once (or Cmd/Shift-click a card)">Select</button>
   </div>
   <div class="grid" id="grid"></div>
+  <div class="selbar" id="selBar" hidden>
+    <b id="selCount">0 selected</b>
+    <button data-act="all" title="Cmd+A">Select all shown</button>
+    <button data-act="none">Clear</button>
+    <span class="sep"></span>
+    <span class="dim">Mark as</span>
+    <button data-set="needs_review">Needs review</button>
+    <button data-set="changes" class="st-changes">Changes needed</button>
+    <button data-set="approved" class="st-approved">Approved</button>
+  </div>
   <p class="empty" id="libEmpty" hidden>Nothing to review yet. Renders and designs show up here as soon as they are saved.</p>
 </main>
 
@@ -82,7 +93,7 @@
         <div class="hover" id="hoverTip" hidden></div>
       </div>
     </div>
-    <p class="keys">Space play · ←/→ one frame · Shift+←/→ ten frames · I / O mark a range · X clear range · D draw · C comment · Cmd+Enter send</p>
+    <p class="keys">Space play · ←/→ one frame · Shift+←/→ ten frames · I / O mark a range · X clear range · D draw · C comment · Cmd+Enter send · [ / ] previous / next clip</p>
   </section>
 
   <aside class="side">
@@ -103,6 +114,8 @@
     </form>
   </aside>
 </main>
+
+<div class="toast" id="toast" hidden></div>
 
 <dialog id="nameDlg">
   <form method="dialog">

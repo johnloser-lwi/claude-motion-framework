@@ -28,7 +28,8 @@
       "Bash(ffprobe:*)",
       "Bash(/Applications/Blender.app/Contents/MacOS/Blender:*)",
       "Bash(python3 tools/review_server.py:*)",
-      "Bash(python3 tools/review_notes.py:*)"
+      "Bash(python3 tools/review_notes.py:*)",
+      "Bash(python3 tools/timeline_audio.py:*)"
     ]
   },
   "hooks": {

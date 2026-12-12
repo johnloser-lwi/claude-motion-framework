@@ -22,6 +22,7 @@ select, input[type=search], input:not([type]), textarea {
 .top { height: 48px; display: flex; align-items: center; gap: 12px; padding: 0 16px; border-bottom: 1px solid var(--line); background: var(--panel); }
 .brand { font-weight: 700; color: var(--text); text-decoration: none; letter-spacing: .02em; }
 .crumbs { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.crumbs > a, .crumbs .dims { white-space: nowrap; }
 .crumbs .name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 42vw; font-weight: 600; }
 .status-group { display: flex; gap: 0; }
 .status-group button { border-radius: 0; margin-left: -1px; }
@@ -43,7 +44,7 @@ select, input[type=search], input:not([type]), textarea {
 .card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; cursor: pointer; text-decoration: none; color: inherit; display: block; }
 .card:hover { border-color: #4a505a; }
 .card .thumb { aspect-ratio: 16/9; background: #000 center/contain no-repeat; position: relative; }
-.card .badge { position: absolute; top: 8px; left: 8px; font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 99px; background: #000a; }
+.card .badge { position: absolute; bottom: 8px; left: 8px; font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 99px; background: #000a; }
 .card .badge.changes { background: var(--amber); color: #1a1200; }
 .card .badge.approved { background: var(--green); color: #031a08; }
 .card .ver { position: absolute; top: 8px; right: 8px; font-size: 11px; padding: 2px 7px; border-radius: 99px; background: #000a; }
@@ -53,6 +54,27 @@ select, input[type=search], input:not([type]), textarea {
 .card .sub { color: var(--dim); font-size: 12px; display: flex; gap: 10px; margin-top: 2px; }
 .card .sub .open { color: var(--amber); }
 .empty { color: var(--dim); text-align: center; margin-top: 80px; }
+/* multi-select */
+.card .pick { position: absolute; top: 8px; left: 8px; width: 22px; height: 22px; border-radius: 6px; border: 2px solid #fffc;
+  background: #0008; opacity: 0; transition: opacity .12s; cursor: pointer; }
+.card:hover .pick, .grid.selecting .pick { opacity: 1; }
+.card.picked { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent); }
+.card.picked .pick { background: var(--accent); border-color: var(--accent); }
+.card.picked .pick::after { content: "✓"; position: absolute; inset: 0; display: grid; place-items: center; color: #fff; font-size: 14px; font-weight: 700; }
+.grid.selecting .card { cursor: default; }
+#selBtn.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+.library { padding-bottom: 90px; }
+.selbar { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); display: flex; align-items: center; gap: 8px;
+  background: #0c0d10f2; border: 1px solid #3a3f47; border-radius: 12px; padding: 8px 12px; box-shadow: 0 10px 30px #0009; z-index: 5; white-space: nowrap; }
+.selbar b { min-width: 86px; }
+.selbar .sep { width: 1px; height: 20px; background: var(--line); margin: 0 4px; }
+.selbar .st-changes:not(:disabled):hover { background: var(--amber); color: #1a1200; border-color: var(--amber); }
+.selbar .st-approved:not(:disabled):hover { background: var(--green); color: #031a08; border-color: var(--green); }
+.toast { position: fixed; left: 50%; top: 60px; transform: translateX(-50%); background: #fff; color: #111; font-weight: 600;
+  padding: 7px 14px; border-radius: 8px; box-shadow: 0 8px 24px #0008; z-index: 9; }
+/* player: previous / next clip */
+.clipnav { display: flex; align-items: center; gap: 6px; margin-left: 4px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.clipnav button { padding: 3px 9px; }
 
 /* player */
 .player { display: flex; height: calc(100% - 48px); }
@@ -141,4 +163,6 @@ dialog menu { padding: 0; margin: 12px 0 0; display: flex; justify-content: flex
   .clist { max-height: 40vh; }
   .keys { display: none; }
   .status-group button { padding: 5px 7px; font-size: 12px; }
+  .crumbs .dims { display: none; }
+  .selbar { left: 8px; right: 8px; transform: none; overflow-x: auto; }
 }

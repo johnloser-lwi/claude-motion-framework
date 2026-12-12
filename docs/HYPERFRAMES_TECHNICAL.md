@@ -129,7 +129,24 @@ It copies the scene to `_ss/`, doubles the page (read from the root's `data-widt
 scene's own index.html is not touched. Never deliver a 1x H.264 render; drafts are for layout only. Renders run one at
 a time; run long batches in the background.
 
+### Sound in renders (on by default)
+
+Every render (ss_render.py, render_parallel.py, mg3d previews) gets the edit's own sound under the scene's span, so
+the user can judge timing by ear on the review page: `tools/timeline_audio.py` cuts the project's timeline WAV from
+the scene's `at` frame (plan.json) for exactly the render's length (silence after the WAV ends) and muxes it without
+touching the picture (PCM in .mov, AAC in .mp4). Setup once per project: export the timeline's full mix as a WAV
+from its first frame into `project/audio/`, then write `project/timeline_audio.json`:
+`{"file": "audio/timeline.wav", "fps": 29.97, "file_starts_at": 0, "default": true}`. Re-export the WAV after the
+edit changes. Per render: `--no-audio` leaves it silent, `--audio` forces it when the default is off. Add or remove
+the sound on an existing file: `python3 tools/timeline_audio.py <video> [--at FRAME] [--strip]`. A render that can't
+get its sound (no config, no `at`) is still delivered, silent, and the render line says why.
+
 ## 7. Placing in DaVinci Resolve (if the user edits in Resolve)
+
+- Renders carry the timeline's own sound: place the PICTURE only, or the voice-over plays twice:
+  `mp.AppendToTimeline([{"mediaPoolItem": mpi, "trackIndex": t, "recordFrame": f, "mediaType": 1}])` (1 = video
+  only). After any placement or ReplaceClip, check no new item appeared on the audio tracks
+  (`tl.GetItemListInTrack("audio", n)` before / after); delete only an item you just added.
 
 - Import into a sub-bin of your own (e.g. `Claude MG <project>`), not the user's bins.
 - Place at the marker frame on a track above the A-roll; name clips `C<frame> <Name> HyperFrames (Claude)`.

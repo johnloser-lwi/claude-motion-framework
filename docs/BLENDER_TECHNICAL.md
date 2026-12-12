@@ -151,7 +151,7 @@ python3 blender/render_parallel.py project/blender --procs 6 --out project/rende
 
 ## 9. Placing in the NLE
 
-Same as HYPERFRAMES_TECHNICAL.md section 7. Keep the user's trims (left offset) when swapping a preview for the
+Same as HYPERFRAMES_TECHNICAL.md section 7 (place the picture only: renders carry the timeline's sound). Keep the user's trims (left offset) when swapping a preview for the
 final, copy the clip colour, and re-time sound effects if a scene's start or length changed. Looks the editor adds on
 the timeline (textures, overlays) are not baked; before a final render check the overlays' own ranges are intact.
 

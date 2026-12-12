@@ -175,7 +175,12 @@ frame.io:
 - Click **Draw** and circle it, point an arrow at it, or scribble on it.
 - Type a short note ("too slow here", "start in the middle") and press **Comment**. The note is pinned to that
   exact frame. To note a stretch of time, press **I** at its start and **O** at its end first.
-- Mark each video **Changes needed** or **Approved** at the top.
+- Mark each video **Changes needed** or **Approved** at the top. To mark many at once, click **Select** on the
+  main page (or Cmd-click / Shift-click the cards), then pick the status in the bar at the bottom.
+- **Next ›** and **‹ Prev** at the top (or the **]** and **[** keys) go through the clips of the tab you came from,
+  so you never have to go back to the main page. A refresh keeps you on the same tab, clip and frame.
+- Videos play with the edit's own sound (voice-over and music) under them, so you can check the timing by ear.
+  Want one silent? Say **"Render it without sound."**
 
 Then:
 
@@ -198,6 +203,7 @@ Then:
 | A new animation | "Make an animation called ... " (see step 7) |
 | Review videos and pictures, draw on frames, leave notes | "Open the review page." |
 | Have Claude read your notes from the page | "I left notes on the review page." |
+| A render without the edit's sound under it (it has it by default) | "Render it without sound." |
 | Apply your notes | "go ahead" |
 | Lock in an animation you like | "This one is approved." |
 | Change the look everywhere | "Make all the gold a bit darker." (or any look change) |

@@ -156,7 +156,10 @@ def gpu_only(scene=None):
 
 # ---------------------------------------------------------------------------------------------- scene
 class Scene:
-    def __init__(s, key, L, out_dir, preview_dir=None, style=None):
+    def __init__(s, key, L, out_dir, preview_dir=None, style=None, at=None, audio=None):
+        # at: the scene's first frame on the edit timeline (marker frame) -> its sound is put under the preview
+        # (tools/timeline_audio.py; audio=False leaves it silent, None = the project default)
+        s.at, s.audio = at, audio
         s.st = style if isinstance(style, dict) else load_style(style)
         s.W, s.H = s.st["W"], s.st["H"]
         s.D = s.W / 100.0 / 1.5               # 24 mm lens, 36 mm sensor: W/100 units wide at distance D
@@ -701,7 +704,7 @@ class Scene:
         bad = s.check_safe()
         peaks, change, world = s.measure_motion()
         ev = [m for m in s.moves if m[0] != "land"]
-        rep = {"key": s.key, "L": s.L, "moves": s.moves, "n_event_moves": len(ev), "warnings": s.warn,
+        rep = {"key": s.key, "L": s.L, "at": s.at, "moves": s.moves, "n_event_moves": len(ev), "warnings": s.warn,
                "measured_peaks": peaks, "still_frames": [i + 1 for i, c in enumerate(change) if c < 1e-6],
                "entrances": s.entrances, "camera_world": world,
                "safe_violations": bad[:40], "n_safe_violations": len(bad)}
@@ -716,8 +719,15 @@ class Scene:
             mp4 = os.path.join(s.prev, f"{s.key}_{version}_{round(s.H * ps)}p.mp4")
             fps = s.st["fps"]
             subprocess.run([FFMPEG, "-v", "error", "-y", "-framerate", str(fps), "-start_number", "0", "-i",
-                            os.path.join(fr, "f_%04d.png"), "-frames:v", str(s.L), "-vf", ENC_H264, "-c:v", "libx264",
-                            "-crf", "18", mp4], check=True)
+                            os.path.join(fr, "f_%04d.png"), "-frames:v", str(s.L), "-vf", ENC_H264] + h264_encoder()
+                           + [mp4], check=True)
+            try:
+                import sys
+                sys.path.insert(0, os.path.join(os.path.dirname(HERE), "tools"))
+                import timeline_audio
+                rep["audio"] = timeline_audio.apply(mp4, s.out, want=s.audio, at=s.at, log=lambda m: None)
+            except Exception as e:                      # the preview itself is fine; say why it is silent
+                rep["audio"] = f"audio: none ({e})"
             sel = "+".join("eq(n\\,%d)" % f for f in np.linspace(0, s.L - 1, 6).astype(int))
             subprocess.run([FFMPEG, "-v", "error", "-y", "-i", mp4, "-vf", f"select='{sel}',scale=640:-1,tile=3x2",
                             "-frames:v", "1", os.path.join(s.out, f"{s.key}_strip.jpg")], check=True)
@@ -725,6 +735,14 @@ class Scene:
         json.dump(rep, open(os.path.join(s.out, "report.json"), "w"), indent=1, default=str)
         print("MG3D_REPORT", json.dumps(rep, default=str))
         return rep
+
+
+def h264_encoder():
+    """GPU (VideoToolbox) H.264 when this ffmpeg has it; the CPU encoder only where there is no GPU encoder."""
+    enc = subprocess.run([FFMPEG, "-hide_banner", "-encoders"], capture_output=True, text=True).stdout
+    if "h264_videotoolbox" in enc:
+        return ["-c:v", "h264_videotoolbox", "-b:v", "16M", "-tag:v", "avc1"]
+    return ["-c:v", "libx264", "-crf", "18"]
 
 
 # NEVER encode without the Rec.709 tags: untagged files play with a colour shift (green tint) in many players

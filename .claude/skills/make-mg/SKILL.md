@@ -19,10 +19,13 @@ Work through these steps in order. Don't skip the plan or the check: renders ref
 - Get the words and their frames (marker + transcript, or the user's timings; convert seconds to frames).
 - Write `plan.json`:
   ```json
-  {"length": 150,
+  {"length": 150, "at": 3612,
    "events": {"start": 0, "hero": 6, "quote": 40, "last_line": 96},
    "camera": [{"name": "push", "peak_on": "quote", "targets": ["#Lfg > .m", "#Lbg > .m"]}]}
   ```
+  - at = the scene's first frame on the edit timeline (the marker frame, counted from the timeline start). The
+    renders put the timeline's own sound under the scene from there (tools/timeline_audio.py), so the user hears the
+    VO against the motion. Leave it null if the scene has no place on a timeline.
   - events = the frame each thing first appears on screen (a few frames before the word that names it).
   - camera = every camera move, the event it peaks on, and (2D) the depth-layer elements it animates. 3D: the
     move names you pass to `s.move()` / `s.land()` ("land").

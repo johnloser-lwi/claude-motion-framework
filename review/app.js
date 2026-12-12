@@ -25,17 +25,53 @@
   showWho();
 
   // ------------------------------------------------------------ routing
-  let library = null, libFilter = "all";
+  // #/?tab=changes&q=foo            library, with its tab and search
+  // #/m/<id>?tab=changes&q=foo&f=42  player (the tab/search it was opened from, the paused frame)
+  // Everything that should survive a refresh lives in the hash; small changes use replaceState
+  // (no hashchange, so the page doesn't reload the clip).
+  const TABS = ["all", "needs_review", "changes", "approved"];
+  const STATUS_LABEL = { needs_review: "Needs review", changes: "Changes needed", approved: "Approved" };
+  let library = null, libFilter = "all", libQuery = "";
+  const parseHash = () => {
+    const h = location.hash.replace(/^#/, "") || "/";
+    const qi = h.indexOf("?");
+    return { path: qi < 0 ? h : h.slice(0, qi), params: new URLSearchParams(qi < 0 ? "" : h.slice(qi + 1)) };
+  };
+  const ctxQuery = (extra = {}) => {
+    const p = new URLSearchParams();
+    if (libFilter !== "all") p.set("tab", libFilter);
+    if (libQuery) p.set("q", libQuery);
+    for (const [k, v] of Object.entries(extra)) if (v != null) p.set(k, v);
+    const s = p.toString();
+    return s ? "?" + s : "";
+  };
+  const libHash = () => "#/" + ctxQuery();
+  const mediaHash = (id, extra) => "#/m/" + encodeURIComponent(id) + ctxQuery(extra);
+  const setHashQuiet = (h) => { if (location.hash !== h) history.replaceState(null, "", h); };
   window.addEventListener("hashchange", route);
   async function route() {
-    const h = location.hash.replace(/^#/, "");
+    const { path, params } = parseHash();
     stopPolling();
-    if (h.startsWith("/m/")) return openMedia(decodeURIComponent(h.slice(3)));
+    libFilter = TABS.includes(params.get("tab")) ? params.get("tab") : "all";
+    libQuery = params.get("q") || "";
+    $("#libSearch").value = libQuery;
+    $(".brand").href = libHash();
+    if (path.startsWith("/m/")) {
+      const f = parseInt(params.get("f"), 10);
+      return openMedia(decodeURIComponent(path.slice(3)), isNaN(f) ? 0 : f);
+    }
     return showLibrary();
   }
+  const matchesFilter = (i) => {
+    const q = libQuery.trim().toLowerCase();
+    return (libFilter === "all" || i.status === libFilter) && (!q || i.name.toLowerCase().includes(q) || i.folder.toLowerCase().includes(q));
+  };
 
   // ------------------------------------------------------------ library
+  const picked = new Set();     // ids (latest version of each card) chosen for a batch change
+  let selMode = false, lastPick = null, shownIds = [];
   async function showLibrary() {
+    cur = null;
     $("#player").hidden = true; $("#library").hidden = false; $("#statusGroup").hidden = true;
     $("#crumbs").innerHTML = "";
     video.pause(); video.removeAttribute("src"); video.load();
@@ -44,19 +80,21 @@
     pollTimer = setInterval(async () => { try { library = await api("/api/library"); renderLibrary(); } catch {} }, 8000);
   }
   function renderLibrary() {
-    const q = $("#libSearch").value.trim().toLowerCase();
     const items = library.items;
     const n = { all: items.length, needs_review: 0, changes: 0, approved: 0 };
     items.forEach((i) => (n[i.status] = (n[i.status] || 0) + 1));
     $$("#libTabs button").forEach((b) => { b.querySelector("span").textContent = n[b.dataset.f] || 0; b.classList.toggle("on", b.dataset.f === libFilter); });
-    const shown = items.filter((i) => (libFilter === "all" || i.status === libFilter) && (!q || i.name.toLowerCase().includes(q) || i.folder.toLowerCase().includes(q)));
+    const shown = items.filter(matchesFilter);
+    shownIds = shown.map((i) => i.id);
+    const live = new Set(items.map((i) => i.id));
+    [...picked].forEach((id) => { if (!live.has(id)) picked.delete(id); });
     $("#libEmpty").hidden = items.length > 0;
     $("#grid").innerHTML = shown.map((i) => {
       const open = i.versions.reduce((a, v) => a + v.counts.open, 0);
-      const lbl = { needs_review: "Needs review", changes: "Changes needed", approved: "Approved" }[i.status];
-      return `<a class="card" href="#/m/${encodeURIComponent(i.id)}">
+      return `<a class="card ${picked.has(i.id) ? "picked" : ""}" data-id="${esc(i.id)}" href="${mediaHash(i.id)}">
         <div class="thumb" style="background-image:url('/thumb/${encodeURIComponent(i.id)}')">
-          <span class="badge ${i.status}">${lbl}</span>
+          <span class="pick" title="Select (Cmd-click or Shift-click a card)"></span>
+          <span class="badge ${i.status}">${STATUS_LABEL[i.status]}</span>
           ${i.versions.length > 1 ? `<span class="ver">${i.versions.length} versions</span>` : ""}
           <span class="kind">${i.kind === "image" ? "Picture" : "Video"}</span>
         </div>
@@ -64,9 +102,50 @@
           <div class="sub">${i.folder ? `<span>${esc(i.folder)}</span>` : ""}<span>${new Date(i.modified * 1000).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })}</span>
           ${open ? `<span class="open">${open} open note${open > 1 ? "s" : ""}</span>` : ""}</div></div></a>`;
     }).join("");
+    renderSelBar();
   }
-  $("#libTabs").onclick = (e) => { const b = e.target.closest("button"); if (b) { libFilter = b.dataset.f; renderLibrary(); } };
-  $("#libSearch").oninput = () => library && renderLibrary();
+  function renderSelBar() {
+    const on = selMode || picked.size > 0;
+    $("#grid").classList.toggle("selecting", on);
+    $("#selBtn").classList.toggle("on", on);
+    $("#selBtn").textContent = on ? "Done selecting" : "Select";
+    $("#selBar").hidden = !on;
+    $("#selCount").textContent = `${picked.size} selected`;
+    $$("#selBar [data-set]").forEach((b) => (b.disabled = !picked.size));
+    $$("#grid .card").forEach((c) => c.classList.toggle("picked", picked.has(c.dataset.id)));
+  }
+  $("#libTabs").onclick = (e) => { const b = e.target.closest("button"); if (b) { libFilter = b.dataset.f; setHashQuiet(libHash()); $(".brand").href = libHash(); renderLibrary(); } };
+  $("#libSearch").oninput = () => { libQuery = $("#libSearch").value; setHashQuiet(libHash()); $(".brand").href = libHash(); library && renderLibrary(); };
+  $("#selBtn").onclick = () => { if (selMode || picked.size) { selMode = false; picked.clear(); } else selMode = true; renderSelBar(); };
+  $("#grid").addEventListener("click", (e) => {
+    const card = e.target.closest(".card"); if (!card) return;
+    const toggle = e.target.closest(".pick") || selMode || picked.size || e.metaKey || e.ctrlKey || e.shiftKey;
+    if (!toggle) return;                       // plain click: open the clip
+    e.preventDefault();
+    const id = card.dataset.id;
+    if (e.shiftKey && lastPick && shownIds.includes(lastPick)) {
+      const [a, b] = [shownIds.indexOf(lastPick), shownIds.indexOf(id)].sort((x, y) => x - y);
+      shownIds.slice(a, b + 1).forEach((x) => picked.add(x));
+    } else if (picked.has(id)) picked.delete(id);
+    else picked.add(id);
+    lastPick = id;
+    renderSelBar();
+  });
+  $("#selBar").addEventListener("click", async (e) => {
+    const b = e.target.closest("button"); if (!b) return;
+    if (b.dataset.act === "all") { shownIds.forEach((x) => picked.add(x)); renderSelBar(); return; }
+    if (b.dataset.act === "none") { picked.clear(); renderSelBar(); return; }
+    if (!b.dataset.set || !picked.size) return;
+    if (!me) await askName();
+    const ids = [...picked], st = b.dataset.set;
+    try { await api("/api/status", { ids, status: st, author: me }); }
+    catch (err) { alert("Could not change the status: " + err.message); return; }
+    picked.clear(); selMode = false;
+    toast(`${ids.length} marked “${STATUS_LABEL[st]}”`);
+    library = await api("/api/library"); renderLibrary();
+  });
+  let toastT = null;
+  function toast(t) { const el = $("#toast"); el.textContent = t; el.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => (el.hidden = true), 2600); }
 
   // ------------------------------------------------------------ player state
   const video = $("#video"), image = $("#image"), stage = $("#stage"), viewer = $("#viewer"), ink = $("#ink");
@@ -78,7 +157,7 @@
   let pollTimer = null;
   const stopPolling = () => { if (pollTimer) clearInterval(pollTimer); pollTimer = null; };
 
-  async function openMedia(id) {
+  async function openMedia(id, startFrame = 0) {
     $("#library").hidden = true; $("#player").hidden = false; $("#statusGroup").hidden = false;
     selected = null; range = null; loop = false; pending = []; setDrawing(false);
     $("#busy").hidden = true;
@@ -105,7 +184,7 @@
       video.muted = localStorage.getItem("review.muted") === "1";
       updateMute();
       video.playbackRate = +$("#speed").value;
-      video.onloadedmetadata = () => { layout(); seekFrame(0); };
+      video.onloadedmetadata = () => { layout(); seekFrame(startFrame); };
     }
     renderComments();
     renderMarkers();
@@ -128,6 +207,7 @@
 
   async function renderCrumbs() {
     if (!library) { try { library = await api("/api/library"); } catch { library = { items: [] }; } }
+    if (!cur) return;
     const stack = library.items.find((i) => i.versions.some((v) => v.id === cur.id));
     const versions = stack ? stack.versions : [];
     let sel = "";
@@ -135,9 +215,34 @@
       sel = `<select id="verSel">${versions.slice().reverse().map((v) => `<option value="${esc(v.id)}" ${v.id === cur.id ? "selected" : ""}>${esc(v.version ? (/_v\d/i.test(v.name) ? "v" : "r") + v.version : v.name)}${v.counts.open ? ` · ${v.counts.open} open` : ""}</option>`).join("")}</select>`;
     }
     const dims = cur.info.width ? `${cur.info.width}×${cur.info.height}${isStill ? "" : ` · ${+fps.toFixed(3)} fps · ${frames} frames`}` : "";
-    $("#crumbs").innerHTML = `<a href="#/" class="dim">Library</a><span class="dim">/</span><span class="name" title="${esc(cur.path)}">${esc(cur.name)}</span>${sel}<span class="dim">${dims}</span>`;
+    const nb = neighbours();
+    const tabName = libFilter === "all" ? "All" : STATUS_LABEL[libFilter];
+    const nav = `<span class="clipnav" title="Clips in “${esc(tabName)}”${libQuery ? ` matching “${esc(libQuery)}”` : ""}">
+      <button id="prevClip" ${nb.prev ? "" : "disabled"} title="Previous clip ([)">‹ Prev</button>
+      <span class="dim">${nb.pos >= 0 ? nb.pos + 1 : "–"} / ${nb.total}</span>
+      <button id="nextClip" ${nb.next ? "" : "disabled"} title="Next clip (])">Next ›</button></span>`;
+    $("#crumbs").innerHTML = `<a href="${libHash()}" class="dim">${esc(tabName === "All" ? "Library" : tabName)}</a><span class="dim">/</span><span class="name" title="${esc(cur.path)}">${esc(cur.name)}</span>${sel}${nav}<span class="dim dims">${dims}</span>`;
     const vs = $("#verSel");
-    if (vs) vs.onchange = () => (location.hash = "#/m/" + encodeURIComponent(vs.value));
+    if (vs) vs.onchange = () => (location.hash = mediaHash(vs.value, { f: isStill ? null : frameNow }));
+    $("#prevClip").onclick = () => goClip(-1);
+    $("#nextClip").onclick = () => goClip(1);
+  }
+  // the clips of the tab/search the player was opened from, in library order; works even when the
+  // current clip has just left that tab (e.g. approved while looking at "Needs review")
+  function neighbours() {
+    const items = library ? library.items : [];
+    const idx = cur ? items.findIndex((i) => i.versions.some((v) => v.id === cur.id)) : -1;
+    const shown = items.filter(matchesFilter);
+    let prev = null, next = null;
+    for (let k = idx + 1; k < items.length; k++) if (matchesFilter(items[k])) { next = items[k]; break; }
+    for (let k = idx - 1; k >= 0; k--) if (matchesFilter(items[k])) { prev = items[k]; break; }
+    return { prev, next, pos: idx >= 0 ? shown.indexOf(items[idx]) : -1, total: shown.length };
+  }
+  async function goClip(dir) {
+    try { library = await api("/api/library"); } catch {}
+    const nb = neighbours(), it = dir > 0 ? nb.next : nb.prev;
+    if (it) location.hash = mediaHash(it.id);
+    else { toast(dir > 0 ? "That was the last clip in this list." : "This is the first clip in this list."); renderCrumbs(); }
   }
 
   function renderStatus() {
@@ -147,7 +252,7 @@
     const b = e.target.closest("button"); if (!b || !cur) return;
     if (!me) await askName();
     const r = await api("/api/status", { id: cur.id, status: b.dataset.status, author: me });
-    cur.review = r.review; renderStatus(); library = null;
+    cur.review = r.review; renderStatus(); library = null; renderCrumbs();
   };
 
   async function refreshReview() {
@@ -201,6 +306,12 @@
     $("#fill").style.width = pct + "%";
     updateComposerAt();
     paint();
+    if (video.paused) saveFrameSoon();
+  }
+  let frameT = null;
+  function saveFrameSoon() {      // keep the paused frame in the URL, so a refresh comes back to it
+    clearTimeout(frameT);
+    frameT = setTimeout(() => { if (cur && !isStill && parseHash().path.startsWith("/m/")) setHashQuiet(mediaHash(cur.id, { f: frameNow || null })); }, 300);
   }
   function tick(_, meta) {
     // Only while playing does the video drive the frame number; when paused, the frame the
@@ -486,7 +597,12 @@
 
   // ------------------------------------------------------------ keys
   document.addEventListener("keydown", (e) => {
-    if ($("#player").hidden) return;
+    if ($("#player").hidden) {
+      if (/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName) || $("#library").hidden) return;
+      if (e.key === "Escape" && (selMode || picked.size)) { selMode = false; picked.clear(); renderSelBar(); }
+      else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "a" && (selMode || picked.size)) { e.preventDefault(); shownIds.forEach((x) => picked.add(x)); renderSelBar(); }
+      return;
+    }
     const typing = /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName);
     if (typing) { if (e.key === "Escape") document.activeElement.blur(); return; }
     const k = e.key.toLowerCase();
@@ -504,6 +620,8 @@
     else if (k === "m") $("#muteBtn").click();
     else if (k === "d") setDrawing(!drawing);
     else if (k === "c") { e.preventDefault(); $("#ctext").focus(); }
+    else if (k === "]" || k === "pagedown") { e.preventDefault(); goClip(1); }
+    else if (k === "[" || k === "pageup") { e.preventDefault(); goClip(-1); }
     else if (drawing && "paer".includes(k)) setTool({ p: "pen", a: "arrow", r: "rect", e: "ellipse" }[k]);
     else if (k === "escape") { if (drawing) setDrawing(false); else if (selected) { selected = null; renderComments(); renderMarkers(); paint(); } }
   });

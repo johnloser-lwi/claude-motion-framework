@@ -59,6 +59,12 @@ The user's phrases (from README.md) map to:
 - "Open the review page." -> start `python3 tools/review_server.py` in the background (default roots:
   project/renders + project/blender/previews; add `--root` for any other folder they want reviewed; skip if it
   already answers on http://localhost:8765), then open http://localhost:8765 for them in the browser.
+- The review page keeps its tab, search and paused frame in the address (a refresh comes back to the same place),
+  has Select for changing many clips' status at once, and Prev / Next clip in the player ([ and ] keys).
+- "Render it without sound." / "with sound" -> `--no-audio` / `--audio` on that render (ss_render.py,
+  render_parallel.py, mg3d `Scene(audio=...)`). Default: every render carries the timeline's own sound from the
+  scene's `at` frame (tools/timeline_audio.py, setup in docs/HYPERFRAMES_TECHNICAL.md 6). Before the first MG of a
+  project, export the timeline audio (or ask the user to) and write project/timeline_audio.json.
 - "I left notes on the review page." -> `python3 tools/review_notes.py`: read every open note AND look at its
   snapshot PNG (the reviewer's drawing is often the note); restate them (revise skill).
 - "go ahead" -> apply the collected review notes.
@@ -126,7 +132,8 @@ tools/       check_scene.py + measure_hf.cjs (rule checker), study_motion.py (me
              study_video.py (whole finished videos: cuts, shot types, stills, motion per graphics section),
              transcribe.py (words + times), study_audio.py (music bed, sound events), study_edit.py (joins it all:
              pacing, sync, TIMELINE.md), compare_plan.py (held-out edit test), review_server.py + review_notes.py
-             (review page: frame-pinned notes with drawings, stored next to each file), extract_palette.py,
+             (review page: frame-pinned notes with drawings, stored next to each file), timeline_audio.py (the
+             edit's own sound under every render), extract_palette.py,
              char_geometry.py, track_color.py
 blender/     mg3d.py (3D MG library), cine.py (cinematic shots), rf.py (final render, GPU only), render_parallel.py (N processes + ProRes)
 project/     package.json, _template/, _starter/, mk.sh, sync.sh, ss_render.py, ss_all.sh, sheet.sh, renders/,

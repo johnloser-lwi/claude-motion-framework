@@ -1,10 +1,13 @@
 """Final render of many saved .blend scenes, several Blender processes at once, then ProRes.
 
     python3 render_parallel.py <scene.blend | folder> ... [--procs 6] [--scale 2] [--out DIR] [--cycles N] [--eevee N] [--keep-frames]
+                               [--audio | --no-audio]
 
 A folder means every <name>/<name>.blend inside it. Each scene renders through rf.py (GPU only) to
 <out>/<name>_frames/f_####.png, is checked (frame count = the scene's), encoded to <out>/<name>_full.mov
 (ProRes 422 HQ, Rec.709 tags, hardware encoder when present) and verified; then the PNGs are deleted.
+The timeline's own audio under the scene is muxed in by default (tools/timeline_audio.py: needs the project's
+timeline_audio.json and "at" in the scene's report.json / plan.json); --no-audio leaves the files silent.
 
 Why parallel: one Blender process leaves the GPU idle while one CPU core evaluates the scene and saves the PNG.
 Measured on flat EEVEE MGs (40-core Apple GPU, 1440p): 1 proc 0.134 s/frame (GPU 57 % busy), 4 procs 3.1x faster,
@@ -15,6 +18,8 @@ import os, sys, json, time, re, shutil, subprocess, threading, platform
 from concurrent.futures import ThreadPoolExecutor
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(os.path.dirname(HERE), "tools"))
+import timeline_audio
 BLENDER = os.environ.get("BLENDER") or next((p for p in ("/Applications/Blender.app/Contents/MacOS/Blender",
                                                           shutil.which("blender") or "") if p and os.path.exists(p)), "blender")
 FFMPEG = shutil.which("ffmpeg") or "/opt/homebrew/bin/ffmpeg"
@@ -24,7 +29,7 @@ VF = ("scale=out_color_matrix=bt709:out_range=tv,format=p210le,"
 
 
 def args():
-    a = sys.argv[1:]; o = {"procs": 6, "scale": 2.0, "out": None, "keep": False, "bench": False, "fps": "30"}
+    a = sys.argv[1:]; o = {"procs": 6, "scale": 2.0, "out": None, "keep": False, "bench": False, "fps": "30", "audio": None}
     files = []; i = 0
     while i < len(a):
         if a[i] == "--procs": o["procs"] = int(a[i + 1]); i += 2
@@ -33,6 +38,7 @@ def args():
         elif a[i] == "--fps": o["fps"] = a[i + 1]; i += 2
         elif a[i] in ("--cycles", "--eevee"): o.setdefault("samples", []).extend([a[i], a[i + 1]]); i += 2
         elif a[i] == "--keep-frames": o["keep"] = True; i += 1
+        elif a[i] in ("--audio", "--no-audio"): o["audio"] = a[i] == "--audio"; i += 1
         elif a[i] == "--bench": o["bench"] = True; i += 1
         else: files.append(a[i]); i += 1
     blends = []
@@ -84,6 +90,8 @@ def render_one(blend, out, o, encode=True):
                              "stream=width,height,nb_read_packets", "-of", "csv=p=0", mov], capture_output=True, text=True).stdout.strip()
         res["mov"] = mov; res["probe"] = pr
         res["ok"] = e.returncode == 0 and pr == f"{W},{H},{res['want']}"
+        if res["ok"]:
+            res["audio"] = timeline_audio.apply(mov, os.path.dirname(os.path.abspath(blend)), want=o["audio"], log=lambda m: None)
         if res["ok"] and not o["keep"]:
             shutil.rmtree(fr)
     return res

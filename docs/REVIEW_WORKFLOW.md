@@ -1,7 +1,9 @@
 # Review workflow
 
 1. **Plan** from the marker / script beat, written to `<scene>/plan.json` before building: which events happen on which
-   frame (from the VO), every camera move and the event it peaks on. The checker holds the scene to it.
+   frame (from the VO), every camera move and the event it peaks on, and `at` (the scene's first frame on the edit
+   timeline). The checker holds the scene to it. With `at` set, every render carries the timeline's own sound
+   under the scene (tools/timeline_audio.py), so timing is reviewed by ear on the review page.
 2. **Build** the scene from `_starter`, tokens only, fundamentals applied.
 3. **Self-check** before showing anything: `python3 tools/check_scene.py <scene>` PASS (plan, lint, camera peaks on
    their events, no unplanned move, no still frame, title safe, approved camera unchanged, the style's checkable
