@@ -175,6 +175,10 @@ frame.io:
 - Click **Draw** and circle it, point an arrow at it, or scribble on it.
 - Type a short note ("too slow here", "start in the middle") and press **Comment**. The note is pinned to that
   exact frame. To note a stretch of time, press **I** at its start and **O** at its end first.
+- **Show what you mean with files.** Click **📎 Attach**, drag files onto the comments, or paste a screenshot
+  (Command + V): the logo to use, the icons, a character, a font, a photo, a clip whose movement you like. Say in the
+  note what each one is for, for example "use this logo instead" or "make the chart look like this picture". Click
+  an attached file to see it big.
 - Mark each video **Changes needed** or **Approved** at the top. To mark many at once, click **Select** on the
   main page (or Cmd-click / Shift-click the cards), then pick the status in the bar at the bottom.
 - **Next ›** and **‹ Prev** at the top (or the **]** and **[** keys) go through the clips of the tab you came from,
@@ -203,6 +207,7 @@ Then:
 | A new animation | "Make an animation called ... " (see step 7) |
 | Review videos and pictures, draw on frames, leave notes | "Open the review page." |
 | Have Claude read your notes from the page | "I left notes on the review page." |
+| Show Claude the logo, icons, font or picture you want used | Attach the files to a note on the review page (📎 Attach, drag, or paste) |
 | A render without the edit's sound under it (it has it by default) | "Render it without sound." |
 | Apply your notes | "go ahead" |
 | Lock in an animation you like | "This one is approved." |

@@ -4,12 +4,16 @@
     python3 tools/review_notes.py [--root DIR ...] [--all] [--json]
         Every file with notes: its status, then each open note (frame or range, timecode,
         who, what) and the snapshot PNG of the frame with the reviewer's drawing on it.
-        LOOK at each snapshot: the drawing is often the note.
+        LOOK at each snapshot: the drawing is often the note. Files the reviewer attached to a
+        note (a logo, icons, a character, a font, a photo, a clip) are listed with their full
+        paths: open each one; they are the assets the reviewer wants used, or an example of
+        what they mean (the note text says which).
     python3 tools/review_notes.py reply <file> <note-id> "text" [--done]
         Answer a note (e.g. "Fixed in r3: card lands on f 129") and, with --done, close it.
     python3 tools/review_notes.py done <file> <note-id>
 
-Reviews live next to each file as <name>.review.json (+ <name>.review/<id>.png).
+Reviews live next to each file as <name>.review.json (+ <name>.review/<id>.png snapshots and
+<name>.review/files/ attachments).
 Default roots: project/renders and project/blender/previews.
 """
 import argparse
@@ -68,6 +72,11 @@ def where(c):
     return f"f {c['frame']}"
 
 
+def size(n) -> str:
+    n = n or 0
+    return f"{n / 1e9:.1f} GB" if n > 1e9 else f"{n / 1e6:.1f} MB" if n > 1e6 else f"{max(1, round(n / 1e3))} KB"
+
+
 def load(sc: Path) -> dict:
     return json.loads(sc.read_text())
 
@@ -107,6 +116,8 @@ def cmd_list(a):
              "where": where(c), "timecode": tc(c.get("frame"), fps),
              "snapshot": str(sc.parent / c["snapshot"]) if c.get("snapshot") else None,
              "drawing": [d.get("tool") for d in c.get("drawing", [])],
+             "attachments": [{"path": str(sc.parent / x["file"]), "name": x.get("name"), "kind": x.get("kind"),
+                              "size": x.get("size")} for x in c.get("attachments", []) if x.get("file")],
              "replies": c.get("replies", [])} for c in sorted(show, key=lambda c: (c.get("frame") or -1))]})
     if a.json:
         print(json.dumps(out, indent=2, ensure_ascii=False))
@@ -121,9 +132,13 @@ def cmd_list(a):
             mark = "done" if c["resolved"] else "open"
             t = f" ({c['timecode']})" if c["timecode"] else ""
             draw = f"  drawing: {', '.join(c['drawing'])}" if c["drawing"] else ""
-            print(f"- [{mark}] {c['id']}  {c['where']}{t}  {c['author']}: {c['text'] or '(drawing only)'}{draw}")
+            empty = "(drawing only)" if c["drawing"] else "(attachments only)"
+            print(f"- [{mark}] {c['id']}  {c['where']}{t}  {c['author']}: {c['text'] or empty}{draw}")
             if c["snapshot"]:
                 print(f"    snapshot: {c['snapshot']}")
+            for x in c["attachments"]:
+                missing = "" if os.path.exists(x["path"]) else "  (MISSING)"
+                print(f"    attached {x['kind']}: {x['path']}  ({size(x['size'])}){missing}")
             for r in c["replies"]:
                 print(f"    > {r['author']}: {r['text']}")
         print()

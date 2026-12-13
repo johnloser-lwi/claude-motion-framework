@@ -9,6 +9,10 @@ description: Handle the user's review notes on MG scenes in this framework (from
 - Notes from the review page: `python3 tools/review_notes.py` lists every open note (file, frame or range, who,
   text) with a snapshot PNG of that frame plus the reviewer's drawing. Read each snapshot: an arrow or circle is
   often the whole note. Files marked Approved there count as approved (see Approve).
+- **Attached files** (listed under a note as `attached <kind>: <path>`): open every one (pictures with Read, a
+  font by setting a sample in it, a clip with `tools/study_motion.py` or a contact sheet). Each is either an
+  **asset to use** ("use this logo") or an **example** ("make it look like this"); the note says which, else ask.
+  Never import another client's look from an example: take only what the note asks for.
 - For each note, restate it concretely: which scene, which element, which frames, which way, how much. Don't change
   anything yet. Ask only if a note can be read two ways.
 - If a note reveals a pattern ("bullets always too long"), say you'll fix every scene built that way, and that you'll
@@ -17,6 +21,13 @@ description: Handle the user's review notes on MG scenes in this framework (from
 
 ## Apply (only after "go ahead")
 - Change only what the notes ask. "Add X" is an addition: never redo an approved move to make room for it.
+- An attached asset is **copied** into the scene before use, never linked from the review folder (it sits next to
+  a render and can be deleted with it): 2D `project/<scene>/assets/media/` (not `assets/engine` or `assets/style`,
+  which sync.sh replaces), 3D `project/blender/<scene>/`. Convert it if needed (an SVG or a big photo to a PNG at the
+  size used, a clip to the scene's frame rate). Keep the reviewer's file untouched.
+- An asset that belongs to the whole style (the logo, the character set, an icon set, the font): ask whether to add
+  it to `references/assets/` (fonts: `references/fonts/` + `style/fonts/`) so every later animation uses it, and
+  update STYLE.md if it changes the look.
 - If a note asks for a camera change, set `"allow_camera_change": true` in that scene's plan.json (with the note in
   a "why" field); otherwise the checker holds the approved camera exactly.
 - Update plan.json if events moved. Re-run `python3 tools/check_scene.py <scene>` until PASS, look at the frames the

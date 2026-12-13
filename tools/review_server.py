@@ -17,6 +17,9 @@ What it serves
 Where reviews are kept (agents read these; tools/review_notes.py prints them)
 - next to each file:  <name>.review.json      comments, drawings, status
                       <name>.review/<id>.png  the frame + drawing, as seen when commenting
+                      <name>.review/files/    files the reviewer attached to a note (a logo, an
+                                              icon, a font, a photo, a clip to copy): the assets
+                                              they want used, or an example of what they mean
 - previews/posters:   <root>/.review_cache/   (safe to delete; rebuilt on demand)
 
 Previews: files Chrome can't play (ProRes, alpha, HEVC) get an H.264 preview made with
@@ -47,6 +50,9 @@ SKIP_DIRS = {"node_modules", ".git", ".venv", "__pycache__", ".review_cache", "_
 PLAYABLE_CODECS = {"h264", "vp8", "vp9", "av1"}
 VERSION_RE = re.compile(r"^(?P<base>.+?)[ _\-\.]?(?P<tag>[rv])(?P<num>\d{1,3})$", re.I)
 STATUSES = ("needs_review", "changes", "approved")
+FONT_EXT = {".ttf", ".otf", ".woff", ".woff2"}
+MAX_ATTACH = 2 * 1024 ** 3          # one attached file, bytes
+ATTACH_CSP = "sandbox; default-src 'none'; img-src 'self' data:; media-src 'self'; style-src 'unsafe-inline'"
 
 ROOTS: list[Path] = []
 ALLOW_CPU = False
@@ -85,6 +91,31 @@ def sidecar(p: Path) -> Path:
 
 def snap_dir(p: Path) -> Path:
     return p.with_name(p.stem + ".review")
+
+
+def files_dir(p: Path) -> Path:
+    return snap_dir(p) / "files"
+
+
+def safe_name(name: str) -> str:
+    """A plain file name for an attachment: no folders, no odd characters, sane length."""
+    name = Path(str(name).replace("\\", "/")).name.strip() or "file"
+    name = re.sub(r"[^\w.\- ()+,&@]", "_", name).strip(". ") or "file"
+    stem, ext = os.path.splitext(name)
+    return stem[:80] + ext[:12].lower()
+
+
+def attach_kind(name: str) -> str:
+    ext = Path(name).suffix.lower()
+    if ext in IMAGE_EXT | {".svg", ".avif", ".bmp", ".tif", ".tiff", ".heic"}:
+        return "image"
+    if ext in VIDEO_EXT:
+        return "video"
+    if ext in FONT_EXT:
+        return "font"
+    if ext in {".wav", ".mp3", ".m4a", ".aif", ".aiff", ".flac"}:
+        return "audio"
+    return "file"
 
 
 def cache_dir(root: Path) -> Path:
@@ -312,7 +343,7 @@ class Handler(BaseHTTPRequestHandler):
             raise ValueError("too large")
         return json.loads(self.rfile.read(n) or b"{}")
 
-    def send_file(self, path: Path, ctype: str | None = None, cache=False):
+    def send_file(self, path: Path, ctype: str | None = None, cache=False, headers: dict | None = None):
         size = path.stat().st_size
         ctype = ctype or mimetypes.guess_type(str(path))[0] or "application/octet-stream"
         rng = self.headers.get("Range")
@@ -339,6 +370,8 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Accept-Ranges", "bytes")
         self.send_header("Content-Length", str(end - start + 1))
         self.send_header("Cache-Control", "max-age=3600" if cache else "no-cache")
+        for k, v in (headers or {}).items():
+            self.send_header(k, v)
         self.end_headers()
         if self.command == "HEAD":
             return
@@ -402,6 +435,19 @@ class Handler(BaseHTTPRequestHandler):
                 root, p, _ = resolve_id(q.get("id", ""))
                 f = (snap_dir(p) / Path(path[6:]).name)
                 return self.send_file(f, "image/png") if f.is_file() else self.fail(404, "no snapshot")
+            if path.startswith("/att/"):
+                # an attached file; sandboxed so a page or SVG someone attached can't run here
+                root, p, _ = resolve_id(q.get("id", ""))
+                f = files_dir(p) / Path(path[5:]).name
+                if not f.is_file():
+                    return self.fail(404, "no such attachment")
+                ctype = mimetypes.guess_type(f.name)[0] or "application/octet-stream"
+                if f.suffix.lower() in FONT_EXT:
+                    ctype = {".ttf": "font/ttf", ".otf": "font/otf", ".woff": "font/woff", ".woff2": "font/woff2"}[f.suffix.lower()]
+                hdr = {"Content-Security-Policy": ATTACH_CSP, "X-Content-Type-Options": "nosniff"}
+                if q.get("dl") or attach_kind(f.name) in ("file",):
+                    hdr["Content-Disposition"] = f'attachment; filename="{f.name.split("-", 1)[-1]}"'
+                return self.send_file(f, ctype, cache=True, headers=hdr)
             return self.fail(404, "not found")
         except ValueError as e:
             return self.fail(404, str(e))
@@ -409,6 +455,8 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         u = urlparse(self.path)
         path = unquote(u.path)
+        if path == "/api/attach":
+            return self.attach({k: v[0] for k, v in parse_qs(u.query).items()})
         try:
             data = self.body_json()
             if path == "/api/status" and isinstance(data.get("ids"), list):
@@ -430,6 +478,7 @@ class Handler(BaseHTTPRequestHandler):
                     "frame": c.get("frame"), "frame_end": c.get("frame_end"),
                     "time": c.get("time"),
                     "drawing": c.get("drawing") or [],
+                    "attachments": self.check_attachments(p, c.get("attachments")),
                     "resolved": False, "replies": [],
                 }
                 snap = data.get("snapshot")
@@ -439,7 +488,7 @@ class Handler(BaseHTTPRequestHandler):
                     d.mkdir(exist_ok=True)
                     (d / f"{cid}.png").write_bytes(base64.b64decode(snap.split(",", 1)[1]))
                     c["snapshot"] = f"{d.name}/{cid}.png"
-                if not c["text"] and not c["drawing"]:
+                if not c["text"] and not c["drawing"] and not c["attachments"]:
                     return self.fail(400, "empty comment")
                 cs.append(c)
                 if rev.get("status") == "approved":
@@ -461,11 +510,15 @@ class Handler(BaseHTTPRequestHandler):
                 if not c:
                     return self.fail(404, "no such comment")
                 cs.remove(c)
-                if c.get("snapshot"):
-                    try:
-                        (p.parent / c["snapshot"]).unlink()
-                    except OSError:
-                        pass
+                gone = [c["snapshot"]] if c.get("snapshot") else []
+                gone += [a["file"] for a in c.get("attachments", []) if a.get("file")]
+                for rel in gone:
+                    f = Path(os.path.normpath(p.parent / rel))
+                    if snap_dir(p) in f.parents:
+                        try:
+                            f.unlink()
+                        except OSError:
+                            pass
             elif path == "/api/status":
                 st = data.get("status")
                 if st not in STATUSES:
@@ -477,6 +530,57 @@ class Handler(BaseHTTPRequestHandler):
                 return self.fail(404, "not found")
             save_review(p, rev)
         return self.send_json({"ok": True, "review": rev})
+
+    def attach(self, q):
+        """POST /api/attach?id=<media>&name=<file name>, body = the file's bytes. Saves it in
+        <name>.review/files/ next to the reviewed file and returns what the note should carry.
+        The page uploads attachments when the note is sent, then posts the note with them."""
+        try:
+            root, p, _ = resolve_id(q.get("id", ""))
+            n = int(self.headers.get("Content-Length") or -1)
+        except ValueError as e:
+            return self.fail(400, str(e))
+        if n < 0:
+            return self.fail(411, "length required")
+        if n > MAX_ATTACH:
+            return self.fail(413, "file too large (2 GB max)")
+        name = safe_name(q.get("name") or "file")
+        d = files_dir(p)
+        d.mkdir(parents=True, exist_ok=True)
+        out = d / f"{uuid.uuid4().hex[:8]}-{name}"
+        tmp = out.with_name(out.name + ".part")
+        left = n
+        try:
+            with open(tmp, "wb") as f:
+                while left > 0:
+                    chunk = self.rfile.read(min(1 << 20, left))
+                    if not chunk:
+                        raise ConnectionError("upload cut short")
+                    f.write(chunk)
+                    left -= len(chunk)
+            os.replace(tmp, out)
+        except (OSError, ConnectionError) as e:
+            try:
+                tmp.unlink()
+            except OSError:
+                pass
+            return self.fail(400, f"could not save the file: {e}")
+        return self.send_json({"file": f"{snap_dir(p).name}/files/{out.name}", "name": name,
+                               "size": n, "kind": attach_kind(name)})
+
+    @staticmethod
+    def check_attachments(p: Path, atts) -> list:
+        """Keep only attachments that were uploaded for this file (inside its .review/files/)."""
+        out = []
+        for a in (atts or [])[:50]:
+            if not isinstance(a, dict):
+                continue
+            f = Path(os.path.normpath(p.parent / str(a.get("file", ""))))
+            if files_dir(p) not in f.parents or not f.is_file():
+                continue
+            out.append({"file": f"{snap_dir(p).name}/files/{f.name}", "name": safe_name(a.get("name") or f.name),
+                        "size": f.stat().st_size, "kind": attach_kind(f.name)})
+        return out
 
     def batch_status(self, data):
         """{ids: [...], status, author}: set the same status on many files (library multi-select)."""

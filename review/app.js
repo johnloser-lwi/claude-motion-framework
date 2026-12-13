@@ -159,7 +159,7 @@
 
   async function openMedia(id, startFrame = 0) {
     $("#library").hidden = true; $("#player").hidden = false; $("#statusGroup").hidden = false;
-    selected = null; range = null; loop = false; pending = []; setDrawing(false);
+    selected = null; range = null; loop = false; pending = []; setDrawing(false); clearAttFiles();
     $("#busy").hidden = true;
     let m;
     try { m = await api("/api/media?id=" + encodeURIComponent(id)); }
@@ -403,6 +403,7 @@
         <div class="hd"><span class="tc">${esc(flabel(c))}</span><span class="au">${esc(c.author)}</span><span class="when">${esc(when(c.created))}</span></div>
         ${c.text ? `<p class="tx">${esc(c.text)}</p>` : ""}
         ${c.drawing && c.drawing.length ? `<span class="inkchip">✎ drawing</span>` : ""}
+        ${(c.attachments || []).length ? `<div class="atts">${c.attachments.map((a, i) => attChip(a.kind, a.name, attURL(a), `data-att="${i}"`)).join("")}</div>` : ""}
         ${(c.replies || []).length ? `<div class="replies">${c.replies.map((r) => `<div class="reply"><b>${esc(r.author)}</b>${esc(r.text)}</div>`).join("")}</div>` : ""}
         ${c.id === selected ? `<div class="reply-box"><input placeholder="Reply…" data-reply="${c.id}"><button data-act="reply">Send</button></div>` : ""}
         <div class="acts">
@@ -410,12 +411,15 @@
           ${c.author === me ? `<button data-act="delete">Delete</button>` : ""}
         </div>
       </div>`).join("");
+    loadChipFonts($("#clist"));
   }
   const when = (s) => { const d = new Date(s); return isNaN(d) ? s : d.toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }); };
 
   $("#clist").addEventListener("click", async (e) => {
     const el = e.target.closest(".cmt"); if (!el) return;
     const id = el.dataset.id, c = cur.review.comments.find((x) => x.id === id);
+    const chip = e.target.closest(".att");
+    if (chip) { e.preventDefault(); const a = c.attachments[+chip.dataset.att]; return openLightbox(a.kind, a.name, attURL(a), attURL(a) + "&dl=1"); }
     const act = e.target.closest("button")?.dataset.act;
     if (act === "resolve") { await update({ cid: id, resolved: !c.resolved }); return; }
     if (act === "delete") { if (confirm("Delete this note?")) { const r = await api("/api/delete", { id: cur.id, cid: id }); cur.review = r.review; selected = null; renderComments(); renderMarkers(); paint(); } return; }
@@ -468,7 +472,7 @@
   $("#composer").onsubmit = async (e) => {
     e.preventDefault();
     const text = $("#ctext").value.trim();
-    if (!text && !pending.length) return;
+    if (!text && !pending.length && !attFiles.length) return;
     if (!me) await askName();
     const comment = {
       author: me, text,
@@ -477,16 +481,150 @@
       time: isStill ? null : +((range ? range[0] : frameNow) / fps).toFixed(3),
       drawing: pending,
     };
-    $("#sendBtn").disabled = true;
+    $("#sendBtn").disabled = true; $("#attachBtn").disabled = true;
     try {
       const snapshot = await snapshotPNG(pending);
+      comment.attachments = await uploadAttFiles();
       const r = await api("/api/comment", { id: cur.id, comment, snapshot });
       cur.review = r.review;
-      $("#ctext").value = ""; pending = []; range = null; renderRange(); setDrawing(false);
+      $("#ctext").value = ""; pending = []; range = null; renderRange(); setDrawing(false); clearAttFiles();
       renderStatus(); renderComments(); renderMarkers(); paint(); library = null;
     } catch (err) { alert("Could not save the note: " + err.message); }
-    finally { $("#sendBtn").disabled = false; }
+    finally { $("#sendBtn").disabled = false; $("#attachBtn").disabled = false; $("#sendBtn").textContent = "Comment"; renderAttPending(); }
   };
+
+  // ------------------------------------------------------------ attachments
+  // Files the reviewer adds to a note (a logo, icons, a character, a font, a photo, a clip to copy).
+  // They stay in the browser until the note is sent, then go up one by one and the note carries them.
+  const MAX_ATT = 2 * 1024 ** 3;
+  const KIND_ICON = { video: "🎬", audio: "♪", file: "📄", image: "🖼", font: "Aa" };
+  let attFiles = [];              // [{file, url, kind}]
+  const kindOf = (name) => {
+    const ext = (name.match(/\.[^.]+$/) || [""])[0].toLowerCase();
+    if ([".png", ".jpg", ".jpeg", ".webp", ".gif", ".svg", ".avif", ".bmp", ".tif", ".tiff", ".heic"].includes(ext)) return "image";
+    if ([".mp4", ".mov", ".m4v", ".webm", ".mkv"].includes(ext)) return "video";
+    if ([".ttf", ".otf", ".woff", ".woff2"].includes(ext)) return "font";
+    if ([".wav", ".mp3", ".m4a", ".aif", ".aiff", ".flac"].includes(ext)) return "audio";
+    return "file";
+  };
+  const attURL = (a) => `/att/${encodeURIComponent(a.file.split("/").pop())}?id=${encodeURIComponent(cur.id)}`;
+  const fmtSize = (n) => n > 1e9 ? (n / 1e9).toFixed(1) + " GB" : n > 1e6 ? (n / 1e6).toFixed(1) + " MB" : Math.max(1, Math.round(n / 1e3)) + " KB";
+  function attChip(kind, name, url, attrs = "") {
+    const browserImg = kind === "image" && !/\.(tiff?|heic)$/i.test(name);
+    const pv = browserImg ? `<div class="pv" style="background-image:url('${esc(url)}')"></div>`
+      : `<div class="pv ${kind}" ${kind === "font" ? `data-font="${esc(url)}"` : ""}>${KIND_ICON[kind] || "📄"}</div>`;
+    return `<a class="att" href="${esc(url)}" title="${esc(name)}" ${attrs}>${pv}<span class="nm">${esc(name)}</span></a>`;
+  }
+  const fontCache = new Map();    // url -> family name, so each attached font is loaded once
+  function loadChipFonts(root) {
+    root.querySelectorAll("[data-font]").forEach(async (el) => {
+      const fam = await fontFamily(el.dataset.font);
+      if (fam) el.style.fontFamily = `"${fam}"`;
+    });
+  }
+  async function fontFamily(url) {
+    if (!fontCache.has(url)) {
+      const fam = "att" + fontCache.size;
+      fontCache.set(url, new FontFace(fam, `url("${url}")`).load().then((f) => (document.fonts.add(f), fam)).catch(() => null));
+    }
+    return fontCache.get(url);
+  }
+
+  function addFiles(list) {
+    if (!cur) return;
+    let skipped = 0;
+    for (let f of list) {
+      if (f.size > MAX_ATT) { skipped++; continue; }
+      if (/^image\.(png|jpe?g|gif|webp)$/i.test(f.name)) {   // a pasted screenshot: give it a useful name
+        const d = new Date(), pad = (n) => String(n).padStart(2, "0");
+        f = new File([f], `pasted ${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}.${pad(d.getMinutes())}.${pad(d.getSeconds())}${f.name.slice(5)}`, { type: f.type });
+      }
+      const kind = kindOf(f.name);
+      attFiles.push({ file: f, kind, url: URL.createObjectURL(f) });
+    }
+    if (skipped) toast(`${skipped} file${skipped > 1 ? "s are" : " is"} over 2 GB and can't be attached.`);
+    renderAttPending();
+    if (!video.paused) { video.pause(); seekFrame(frameNow); }
+  }
+  function clearAttFiles() { attFiles.forEach((a) => URL.revokeObjectURL(a.url)); attFiles = []; renderAttPending(); }
+  function renderAttPending() {
+    const box = $("#attPending");
+    box.hidden = !attFiles.length;
+    box.innerHTML = attFiles.map((a, i) => attChip(a.kind, a.file.name, a.url, `data-i="${i}"`)
+      .replace("</a>", `<button type="button" class="x" data-rm="${i}" title="Remove">✕</button></a>`)).join("");
+    loadChipFonts(box);
+  }
+  $("#attPending").addEventListener("click", (e) => {
+    e.preventDefault();
+    const rm = e.target.closest("[data-rm]");
+    if (rm) { const [a] = attFiles.splice(+rm.dataset.rm, 1); URL.revokeObjectURL(a.url); renderAttPending(); return; }
+    const chip = e.target.closest(".att");
+    if (chip) { const a = attFiles[+chip.dataset.i]; openLightbox(a.kind, a.file.name, a.url, null); }
+  });
+  async function uploadAttFiles() {
+    const out = [];
+    for (let i = 0; i < attFiles.length; i++) {
+      const a = attFiles[i];
+      $("#sendBtn").textContent = attFiles.length > 1 ? `Uploading ${i + 1} of ${attFiles.length}…` : "Uploading…";
+      $$("#attPending .att")[i]?.classList.add("uploading");
+      const r = await fetch(`/api/attach?id=${encodeURIComponent(cur.id)}&name=${encodeURIComponent(a.file.name)}`, { method: "POST", body: a.file });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(`${a.file.name}: ${j.error || r.statusText}`);
+      out.push(j);
+    }
+    return out;
+  }
+  $("#attachBtn").onclick = () => $("#attachInput").click();
+  $("#attachInput").onchange = (e) => { addFiles([...e.target.files]); e.target.value = ""; };
+
+  // drop files anywhere on the player; the comments panel shows where they go
+  let dragDepth = 0;
+  const hasFiles = (e) => [...(e.dataTransfer?.types || [])].includes("Files");
+  $("#player").addEventListener("dragenter", (e) => { if (!hasFiles(e)) return; e.preventDefault(); dragDepth++; $("#dropzone").hidden = false; });
+  $("#player").addEventListener("dragover", (e) => { if (hasFiles(e)) { e.preventDefault(); e.dataTransfer.dropEffect = "copy"; } });
+  $("#player").addEventListener("dragleave", () => { if (--dragDepth <= 0) { dragDepth = 0; $("#dropzone").hidden = true; } });
+  $("#player").addEventListener("drop", (e) => {
+    if (!hasFiles(e)) return;
+    e.preventDefault(); dragDepth = 0; $("#dropzone").hidden = true;
+    addFiles([...e.dataTransfer.files]);
+    $("#ctext").focus({ preventScroll: true });
+  });
+  // a file dropped outside the player must not make the browser leave the page
+  window.addEventListener("dragover", (e) => { if (hasFiles(e)) e.preventDefault(); });
+  window.addEventListener("drop", (e) => { if (hasFiles(e)) e.preventDefault(); });
+  // paste a screenshot or copied files straight into a note
+  document.addEventListener("paste", (e) => {
+    if ($("#player").hidden || !cur) return;
+    const files = [...(e.clipboardData?.files || [])];
+    if (!files.length) return;
+    if (document.activeElement?.closest(".reply-box")) return;
+    e.preventDefault();
+    addFiles(files);
+    $("#ctext").focus({ preventScroll: true });
+  });
+
+  // full-size look at an attachment
+  async function openLightbox(kind, name, url, dl) {
+    const body = $("#lbBody");
+    $("#lbName").textContent = name;
+    $("#lbDl").hidden = !dl; if (dl) $("#lbDl").href = dl;
+    const cant = `<p class="lb-msg">This browser can't show this file, but it is saved with the note for Claude to use.</p>`;
+    if (kind === "image") body.innerHTML = `<img alt="" src="${esc(url)}">`;
+    else if (kind === "video") body.innerHTML = `<video src="${esc(url)}" controls autoplay loop playsinline></video>`;
+    else if (kind === "audio") body.innerHTML = `<audio src="${esc(url)}" controls autoplay></audio>`;
+    else if (kind === "font") {
+      body.innerHTML = `<div class="font-sample">The quick brown fox jumps<br>over the lazy dog<small>ABCDEFGHIJKLMNOPQRSTUVWXYZ · 0123456789</small></div>`;
+      const fam = await fontFamily(url);
+      if (fam) body.firstChild.style.fontFamily = `"${fam}"`; else body.innerHTML = cant;
+    } else body.innerHTML = `<p class="lb-msg">${esc(name)}<br><br>Saved with the note for Claude to use.</p>`;
+    const media = body.querySelector("img, video, audio");
+    if (media) media.onerror = () => (body.innerHTML = cant);
+    if (!video.paused) video.pause();
+    $("#lightbox").hidden = false;
+  }
+  function closeLightbox() { $("#lightbox").hidden = true; $("#lbBody").innerHTML = ""; }
+  $("#lbClose").onclick = closeLightbox;
+  $("#lightbox").addEventListener("click", (e) => { if (e.target.id === "lightbox" || e.target.id === "lbBody") closeLightbox(); });
 
   // ------------------------------------------------------------ drawing
   function setDrawing(on) {
@@ -597,6 +735,7 @@
 
   // ------------------------------------------------------------ keys
   document.addEventListener("keydown", (e) => {
+    if (!$("#lightbox").hidden) { if (e.key === "Escape") closeLightbox(); return; }
     if ($("#player").hidden) {
       if (/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName) || $("#library").hidden) return;
       if (e.key === "Escape" && (selMode || picked.size)) { selMode = false; picked.clear(); renderSelBar(); }

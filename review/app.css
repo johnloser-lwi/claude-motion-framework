@@ -166,3 +166,31 @@ dialog menu { padding: 0; margin: 12px 0 0; display: flex; justify-content: flex
   .crumbs .dims { display: none; }
   .selbar { left: 8px; right: 8px; transform: none; overflow-x: auto; }
 }
+
+/* attachments: files the reviewer adds to a note (assets they want used, or examples) */
+.side { position: relative; }
+.dropzone { position: absolute; inset: 0; z-index: 6; background: #121316e6; border: 2px dashed var(--accent); border-radius: 8px;
+  display: flex; align-items: center; justify-content: center; text-align: center; padding: 30px; pointer-events: none; }
+.dropzone b { display: block; font-size: 17px; margin-bottom: 6px; }
+.dropzone span { color: var(--dim); }
+.att-pending { display: flex; flex-wrap: wrap; gap: 6px; }
+.att-pending .att { position: relative; }
+.att-pending .att .x { position: absolute; top: -6px; right: -6px; width: 18px; height: 18px; padding: 0; border-radius: 50%;
+  font-size: 11px; line-height: 16px; background: #000; border-color: #555; }
+.atts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.att { display: inline-flex; flex-direction: column; width: 78px; background: var(--panel2); border: 1px solid var(--line);
+  border-radius: 6px; overflow: hidden; cursor: pointer; text-decoration: none; color: inherit; }
+.att:hover { border-color: #4a505a; }
+.att .pv { height: 56px; background: #0b0c0e center/contain no-repeat; display: grid; place-items: center; font-size: 20px; color: var(--dim);
+  overflow: hidden; }
+.att .pv.font { font-size: 24px; color: var(--text); }
+.att .nm { font-size: 10.5px; padding: 2px 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--dim); }
+.att.uploading { opacity: .5; }
+.lightbox { position: fixed; inset: 0; z-index: 20; background: #000e; display: flex; flex-direction: column; }
+.lb-body { flex: 1; display: flex; align-items: center; justify-content: center; padding: 20px; min-height: 0; }
+.lb-body img, .lb-body video { max-width: 100%; max-height: 100%; background: repeating-conic-gradient(#2a2a2a 0 25%, #1e1e1e 0 50%) 0 0/20px 20px; }
+.lb-body .font-sample { font-size: 64px; line-height: 1.25; text-align: center; max-width: 90%; word-wrap: break-word; }
+.lb-body .font-sample small { display: block; font-size: 28px; color: var(--dim); }
+.lb-body .lb-msg { color: var(--dim); text-align: center; max-width: 420px; }
+.lb-bar { display: flex; align-items: center; gap: 12px; padding: 10px 16px; border-top: 1px solid var(--line); background: var(--panel); }
+.lb-bar a { color: var(--accent); }

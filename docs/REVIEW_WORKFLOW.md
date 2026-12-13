@@ -11,9 +11,14 @@
 4. **Deliver** with `ss_render.py` (never 1x H.264) and place it where the user reviews.
 5. **Feedback**: the user leaves notes on the **review page** (`tools/review_server.py`, http://localhost:8765):
    each note is pinned to a frame or a frame range, may carry a drawing, and has a snapshot PNG of the frame as they
-   saw it. `python3 tools/review_notes.py` lists the open ones; look at every snapshot. Notes can also arrive in chat,
-   often as marked-up screenshots.
-   - Restate each note concretely (frame numbers, sizes, which element, which way). Don't apply yet.
+   saw it. A note can also carry **attached files** (📎 on the page, drag-drop or paste), saved in
+   `<file>.review/files/`: the assets the user wants used (a logo, icons, a character, a font, footage) or an
+   example of what they mean (a picture to match, a clip whose motion to copy). `python3 tools/review_notes.py`
+   lists the open notes with full paths to snapshots and attachments; look at every one. Notes can also arrive in
+   chat, often as marked-up screenshots or dropped files.
+   - Restate each note concretely (frame numbers, sizes, which element, which way). Don't apply yet. For each
+     attachment say what it is and how you will use it: put in as an asset (where, what size), matched as an example
+     (which parts: colour, shape, layout), or measured (a clip: `tools/study_motion.py`). Ask if that is unclear.
    - Apply all collected notes when the user says go. Re-deliver as `<Name>_r2`, `_r3` ... so the review page stacks
      the versions, then answer each page note with what changed and its new frame
      (`review_notes.py reply <file> <id> "..." --done`).

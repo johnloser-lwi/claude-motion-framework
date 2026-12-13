@@ -93,10 +93,11 @@
         <div class="hover" id="hoverTip" hidden></div>
       </div>
     </div>
-    <p class="keys">Space play · ←/→ one frame · Shift+←/→ ten frames · I / O mark a range · X clear range · D draw · C comment · Cmd+Enter send · [ / ] previous / next clip</p>
+    <p class="keys">Space play · ←/→ one frame · Shift+←/→ ten frames · I / O mark a range · X clear range · D draw · C comment · Cmd+Enter send · [ / ] previous / next clip · drop or paste files on the comments to attach them</p>
   </section>
 
-  <aside class="side">
+  <aside class="side" id="side">
+    <div class="dropzone" id="dropzone" hidden><div><b>Drop to attach</b><span>Logos, icons, characters, fonts, photos, clips: whatever shows what you want.</span></div></div>
     <div class="side-head">
       <b>Comments</b><span id="cCount" class="dim"></span>
       <div class="grow"></div>
@@ -106,7 +107,10 @@
     <form class="composer" id="composer">
       <div class="at" id="composerAt"></div>
       <textarea id="ctext" rows="3" placeholder="Leave a note at this frame…"></textarea>
+      <div class="att-pending" id="attPending" hidden></div>
       <div class="composer-row">
+        <button type="button" id="attachBtn" title="Attach files to this note: an icon, a logo, a font, a photo, a clip… (or drag them here, or paste a screenshot)">📎 Attach</button>
+        <input type="file" id="attachInput" multiple hidden>
         <span class="dim" id="inkNote"></span>
         <div class="grow"></div>
         <button type="submit" class="primary" id="sendBtn">Comment</button>
@@ -116,6 +120,11 @@
 </main>
 
 <div class="toast" id="toast" hidden></div>
+
+<div class="lightbox" id="lightbox" hidden>
+  <div class="lb-body" id="lbBody"></div>
+  <div class="lb-bar"><span id="lbName"></span><div class="grow"></div><a id="lbDl" download>Download</a><button id="lbClose" title="Close (Esc)">✕</button></div>
+</div>
 
 <dialog id="nameDlg">
   <form method="dialog">

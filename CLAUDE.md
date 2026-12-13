@@ -66,7 +66,8 @@ The user's phrases (from README.md) map to:
   scene's `at` frame (tools/timeline_audio.py, setup in docs/HYPERFRAMES_TECHNICAL.md 6). Before the first MG of a
   project, export the timeline audio (or ask the user to) and write project/timeline_audio.json.
 - "I left notes on the review page." -> `python3 tools/review_notes.py`: read every open note AND look at its
-  snapshot PNG (the reviewer's drawing is often the note); restate them (revise skill).
+  snapshot PNG (the reviewer's drawing is often the note) AND open every attached file (logo, icons, character, font,
+  photo, clip: the assets they want used, or an example of what they mean); restate them (revise skill).
 - "go ahead" -> apply the collected review notes.
 - "Re-render all the animations." -> project/ss_all.sh (3D: blender/render_parallel.py, docs/BLENDER_TECHNICAL.md 7).
 - "Make it in 3D." / "with parallax" -> build the scene with blender/mg3d.py (docs/BLENDER_TECHNICAL.md): preview at
