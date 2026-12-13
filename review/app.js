@@ -680,7 +680,7 @@
     if (!cur) return [];
     const cs = cur.review.comments || [];
     if (selected) { const c = cs.find((x) => x.id === selected); return c ? c.drawing || [] : []; }
-    if (isStill) return [];
+    if (isStill) return cs.filter((c) => !c.resolved).flatMap((c) => c.drawing || []);   // a picture: show every open note's drawing
     if (!video.paused) return [];
     // paused on a frame: show the drawings pinned to it
     return cs.filter((c) => !c.resolved && c.frame != null && (c.frame_end != null && c.frame_end > c.frame ? frameNow >= c.frame && frameNow <= c.frame_end : c.frame === frameNow))

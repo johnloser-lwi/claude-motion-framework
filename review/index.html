@@ -73,16 +73,17 @@
       </div>
     </div>
     <div class="transport" id="transport">
-      <button id="playBtn" class="play" title="Play / pause (Space)">▶</button>
-      <button id="prevF" title="Back one frame (←)">⏮︎</button>
-      <button id="nextF" title="Forward one frame (→)">⏭︎</button>
-      <div class="clock"><b id="frameNow">f 0</b><span id="tcNow">00:00:00</span><span class="dim" id="frameTotal"></span></div>
+      <button id="playBtn" class="play vid-only" title="Play / pause (Space)">▶</button>
+      <button id="prevF" class="vid-only" title="Back one frame (←)">⏮︎</button>
+      <button id="nextF" class="vid-only" title="Forward one frame (→)">⏭︎</button>
+      <div class="clock vid-only"><b id="frameNow">f 0</b><span id="tcNow">00:00:00</span><span class="dim" id="frameTotal"></span></div>
       <div class="grow"></div>
       <span class="range-tag" id="rangeTag" hidden></span>
-      <button id="loopBtn" title="Loop the marked range (L when range set)">⟲</button>
-      <select id="speed" title="Speed"><option value="0.25">¼×</option><option value="0.5">½×</option><option value="1" selected>1×</option><option value="2">2×</option></select>
-      <button id="muteBtn" title="Sound on/off (M)">🔊</button>
-      <button id="drawBtn" class="draw-toggle" title="Draw on the frame (D)">✎ Draw</button>
+      <button id="loopBtn" class="vid-only" title="Loop the marked range (L when range set)">⟲</button>
+      <select id="speed" class="vid-only" title="Speed"><option value="0.25">¼×</option><option value="0.5">½×</option><option value="1" selected>1×</option><option value="2">2×</option></select>
+      <button id="muteBtn" class="vid-only" title="Sound on/off (M)">🔊</button>
+      <span class="still-only dim">Picture: draw on it, then type your note</span>
+      <button id="drawBtn" class="draw-toggle" title="Draw on the frame or picture (D)">✎ Draw</button>
     </div>
     <div class="timeline" id="timeline">
       <div class="track" id="track">
@@ -93,7 +94,8 @@
         <div class="hover" id="hoverTip" hidden></div>
       </div>
     </div>
-    <p class="keys">Space play · ←/→ one frame · Shift+←/→ ten frames · I / O mark a range · X clear range · D draw · C comment · Cmd+Enter send · [ / ] previous / next clip · drop or paste files on the comments to attach them</p>
+    <p class="keys still-only">D draw · P pen · A arrow · R box · E circle · Cmd+Z undo · C comment · Cmd+Enter send · [ / ] previous / next clip · drop or paste files on the comments to attach them</p>
+    <p class="keys vid-only">Space play · ←/→ one frame · Shift+←/→ ten frames · I / O mark a range · X clear range · D draw · C comment · Cmd+Enter send · [ / ] previous / next clip · drop or paste files on the comments to attach them</p>
   </section>
 
   <aside class="side" id="side">
