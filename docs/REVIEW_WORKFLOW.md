@@ -4,10 +4,16 @@
    frame (from the VO), every camera move and the event it peaks on, and `at` (the scene's first frame on the edit
    timeline). The checker holds the scene to it. With `at` set, every render carries the timeline's own sound
    under the scene (tools/timeline_audio.py), so timing is reviewed by ear on the review page.
+   - **Check composition before building.** Follow [Composition before animation](ANIMATION_FUNDAMENTALS.md#composition-before-animation).
+     Time the storyboard panels to the actual cues. Inspect the visible group at each reveal, exit and
+     mid-move framing. Fix empty gaps, undersized subjects, drifting groups and unbalanced holds here.
+     Complete this check even when the user skips storyboard review.
 2. **Build** the scene from `_starter`, tokens only, fundamentals applied.
 3. **Self-check** before showing anything: `python3 tools/check_scene.py <scene>` PASS (plan, lint, camera peaks on
    their events, no unplanned move, no still frame, title safe, approved camera unchanged, the style's checkable
-   rules), then frames looked at and measured (first frame of each reveal, last frame, any text near an edge).
+   rules). Compare rendered frames with the boards at the opening, reveals, exits, move midpoints, fullest layout
+   and last frame. Inspect balance at thumbnail size and readability at full size. Play through with audio to
+   catch awkward holds or spacing changes between panels.
 4. **Deliver** with `ss_render.py` (never 1x H.264) and place it where the user reviews.
 5. **Feedback**: the user leaves notes on the **review page** (`tools/review_server.py`, http://localhost:8765):
    each note is pinned to a frame or a frame range, may carry a drawing, and has a snapshot PNG of the frame as they

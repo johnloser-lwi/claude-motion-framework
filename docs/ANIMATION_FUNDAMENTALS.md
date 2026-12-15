@@ -5,6 +5,34 @@ ease curves of its tools, entrance distances). It does not change these rules un
 They were distilled from many review rounds with a demanding motion designer; each one exists because breaking it
 got a revision note.
 
+## Composition before animation
+
+**Resolve the layout on timed storyboards before keyframing.** Apply this to both 2D and 3D work.
+Use the delivery aspect ratio and representative assets, including the longest line of copy.
+
+1. **Show the timing.** Label each panel with its cue and duration. Show the opening, both sides of each
+   reveal or exit, the midpoint of a reframe, the fullest layout and the landing. Reuse a panel for a hold.
+   Step through the boards at speaking speed. For complex moves, play a rough slideshow against the audio.
+2. **Centre what is visible now.** Start a lone subject near the visual centre. Reframe as the other side
+   fills, then balance the group as a whole. Rebalance when something leaves. Never leave a lone subject
+   off to one side with the opposite side empty for more than two seconds (60 frames at 30 fps).
+   This is a ceiling. Avoid the empty hold altogether when possible.
+3. **Use the frame.** At thumbnail size, look for an empty middle, large unused bands or isolated elements.
+   Bring related pieces closer, enlarge the group and balance its visible weight on both axes. Slight overlap
+   is fine when the meaning stays clear. At full size, check faces, gestures, letters and essential values.
+4. **Design with distance.** Decide which elements should travel together and which should stay relatively
+   steady. Keep an icon and its label, a chart and its scale, or a group of peers on a common plane.
+   For parallax, place the more mobile subject nearer and the steadier group farther back. Size both for
+   the landing view. In 2D use a shared depth factor within each group. In 3D test a camera translation
+   with fixed objects. A focal-length change alone cannot create relative parallax.
+5. **Test the path.** Compare the opening, midpoint and landing. If a gap opens or the subject crowds the
+   copy, adjust spacing, depth or camera travel before adding individual keyframes. Fix weak panels and
+   check them again before animation. A title-safe pass cannot establish visual balance or readability.
+
+Example: a speaker talks alone for four seconds before a chart appears. Start centred on the speaker.
+As the chart enters, reveal room beside the speaker and centre the pair. Keep the labels with the chart.
+If the chart disappears while the speaker continues, bring the focus back to the speaker.
+
 ## 1. Camera
 
 1. **One move, keyed on the first and last frame.** A camera move starts accelerating on frame 0 and settles on the
