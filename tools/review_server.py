@@ -9,7 +9,9 @@ previews). Binds to 127.0.0.1, so only this computer can reach it.
 What it serves
 - review/            the web page (index.html, app.js, app.css)
 - /api/library       every video and picture under the roots, grouped into version
-                     stacks (name_r1, name_r2 ... or _v1, _v2 ...), with comment counts
+                     stacks (name_r1, name_r2 ... or _v1, _v2 ...), with comment counts and,
+                     when the clip's scene is found, its place on the edit timeline ("at" in
+                     the scene's plan.json / report.json; the page can sort by it)
 - /api/media?id=     one item: probe info + its review (comments, status)
 - /media/<id>        the file itself, or a browser-playable preview of it (Range ok)
 - /thumb/<id>        a poster picture
@@ -276,11 +278,58 @@ def counts(rev: dict) -> dict:
 
 
 # ---------------------------------------------------------------- library
+_norm = lambda s: re.sub(r"[^a-z0-9]", "", s.lower())
+
+
+def scene_index(root: Path) -> list[tuple[str, float]]:
+    """Scene folders that sit near a review root, as (normalised name, timeline frame), longest name first.
+    A scene says where it sits on the edit timeline with "at" in plan.json (2D) or report.json (3D)."""
+    dirs = {FRAMEWORK / "project", FRAMEWORK / "project" / "blender", root.parent, root.parent / "blender"}
+    found: dict[str, float] = {}
+    for d in dirs:
+        try:
+            subs = [x for x in d.iterdir() if x.is_dir() and not x.name.startswith((".", "_"))]
+        except OSError:
+            continue
+        for sd in subs:
+            for fn in ("plan.json", "report.json"):
+                f = sd / fn
+                if not f.is_file():
+                    continue
+                try:
+                    at = json.loads(f.read_text()).get("at")
+                except Exception:
+                    at = None
+                if isinstance(at, (int, float)) and not isinstance(at, bool):
+                    found.setdefault(_norm(sd.name), float(at))
+                    break
+    return sorted(((k, v) for k, v in found.items() if k), key=lambda kv: -len(kv[0]))
+
+
+def timeline_frame(stem: str, scenes: list[tuple[str, float]]):
+    """The timeline frame of the scene a render came from, matched by name: the render's name is the scene's
+    folder name (MyScene.mov <- my_scene/) or starts with it (intro_v2_720p.mp4 <- intro/). None if unknown."""
+    toks = [t for t in re.split(r"[ _\-.]+", stem) if t]
+    heads = {_norm("".join(toks[:i])) for i in range(1, len(toks) + 1)}     # whole words only: intro/ != introduction
+    for k, at in scenes:
+        if k in heads:
+            return at
+    return None
+
+
+def timeline_fps():
+    try:
+        return float(json.loads((FRAMEWORK / "project" / "timeline_audio.json").read_text()).get("fps") or 0) or None
+    except Exception:
+        return None
+
+
 def scan() -> list[dict]:
     items = []
     for ri, root in enumerate(ROOTS):
         if not root.exists():
             continue
+        scenes = scene_index(root)
         for dirpath, dirnames, filenames in os.walk(root, followlinks=True):
             dirnames[:] = [d for d in dirnames if d not in SKIP_DIRS and not d.startswith(".")
                            and not d.endswith(".review")]
@@ -302,6 +351,7 @@ def scan() -> list[dict]:
                     "size": st.st_size, "modified": st.st_mtime,
                     "status": rev.get("status", "needs_review"), "counts": counts(rev),
                     "stack": f"{ri}:{Path(rel).parent}/{base.lower()}", "base": base, "version": ver,
+                    "timeline": timeline_frame(stem, scenes),
                 })
     stacks: dict[str, list] = {}
     for it in items:
@@ -405,7 +455,7 @@ class Handler(BaseHTTPRequestHandler):
                     return self.fail(404, "not found")
                 return self.send_file(f)
             if path == "/api/library":
-                return self.send_json({"roots": [str(r) for r in ROOTS], "items": scan()})
+                return self.send_json({"roots": [str(r) for r in ROOTS], "items": scan(), "fps": timeline_fps()})
             if path == "/api/media":
                 root, p, rel = resolve_id(q.get("id", ""))
                 info = probe(p)

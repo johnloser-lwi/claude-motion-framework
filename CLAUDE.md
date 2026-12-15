@@ -59,8 +59,10 @@ The user's phrases (from README.md) map to:
 - "Open the review page." -> start `python3 tools/review_server.py` in the background (default roots:
   project/renders + project/blender/previews; add `--root` for any other folder they want reviewed; skip if it
   already answers on http://localhost:8765), then open http://localhost:8765 for them in the browser.
-- The review page keeps its tab, search and paused frame in the address (a refresh comes back to the same place),
-  has Select for changing many clips' status at once, and Prev / Next clip in the player ([ and ] keys).
+- The review page keeps its tab, search, sort and paused frame in the address (a refresh comes back to the same
+  place), has Select for changing many clips' status at once, and Prev / Next clip in the player ([ and ] keys).
+  Sort: Name (default, natural order), Timeline position (the scene's "at" frame, found by matching the render's
+  name to its scene folder, so keep render names = scene names), Newest first.
 - "Render it without sound." / "with sound" -> `--no-audio` / `--audio` on that render (ss_render.py,
   render_parallel.py, mg3d `Scene(audio=...)`). Default: every render carries the timeline's own sound from the
   scene's `at` frame (tools/timeline_audio.py, setup in docs/HYPERFRAMES_TECHNICAL.md 6). Before the first MG of a

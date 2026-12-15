@@ -181,8 +181,12 @@ frame.io:
   an attached file to see it big.
 - Mark each video **Changes needed** or **Approved** at the top. To mark many at once, click **Select** on the
   main page (or Cmd-click / Shift-click the cards), then pick the status in the bar at the bottom.
+- **Sort** (top right of the main page) puts the clips in order by **Name** (the usual one; Shot 2 comes before
+  Shot 10), by **Timeline position** (where each one sits in your edit, shown as ⏱ on the card), or **Newest
+  first**. The page remembers your choice.
 - **Next ›** and **‹ Prev** at the top (or the **]** and **[** keys) go through the clips of the tab you came from,
-  so you never have to go back to the main page. A refresh keeps you on the same tab, clip and frame.
+  in the order you sorted them, so you never have to go back to the main page. A refresh keeps you on the same tab,
+  clip and frame.
 - Videos play with the edit's own sound (voice-over and music) under them, so you can check the timing by ear.
   Want one silent? Say **"Render it without sound."**
 

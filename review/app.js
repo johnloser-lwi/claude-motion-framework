@@ -31,7 +31,8 @@
   // (no hashchange, so the page doesn't reload the clip).
   const TABS = ["all", "needs_review", "changes", "approved"];
   const STATUS_LABEL = { needs_review: "Needs review", changes: "Changes needed", approved: "Approved" };
-  let library = null, libFilter = "all", libQuery = "";
+  const SORTS = ["name", "timeline", "newest"];
+  let library = null, libFilter = "all", libQuery = "", libSort = "name";
   const parseHash = () => {
     const h = location.hash.replace(/^#/, "") || "/";
     const qi = h.indexOf("?");
@@ -41,6 +42,7 @@
     const p = new URLSearchParams();
     if (libFilter !== "all") p.set("tab", libFilter);
     if (libQuery) p.set("q", libQuery);
+    if (libSort !== "name") p.set("sort", libSort);
     for (const [k, v] of Object.entries(extra)) if (v != null) p.set(k, v);
     const s = p.toString();
     return s ? "?" + s : "";
@@ -54,7 +56,10 @@
     stopPolling();
     libFilter = TABS.includes(params.get("tab")) ? params.get("tab") : "all";
     libQuery = params.get("q") || "";
+    // the order: from the address if it has one, else the last one picked on this computer (Name by default)
+    libSort = SORTS.includes(params.get("sort")) ? params.get("sort") : SORTS.includes(localStorage.getItem("review.sort")) ? localStorage.getItem("review.sort") : "name";
     $("#libSearch").value = libQuery;
+    $("#libSort").value = libSort;
     $(".brand").href = libHash();
     if (path.startsWith("/m/")) {
       const f = parseInt(params.get("f"), 10);
@@ -67,6 +72,22 @@
     return (libFilter === "all" || i.status === libFilter) && (!q || i.name.toLowerCase().includes(q) || i.folder.toLowerCase().includes(q));
   };
 
+  // ------------------------------------------------------------ sorting
+  const byName = (a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: "base" })   // Shot 2 before Shot 10
+    || a.folder.localeCompare(b.folder, undefined, { numeric: true });
+  const SORT_CMP = {
+    name: byName,
+    timeline: (a, b) => (a.timeline ?? Infinity) - (b.timeline ?? Infinity) || byName(a, b),   // clips with no known place go last
+    newest: (a, b) => b.modified - a.modified,
+  };
+  const sortLibrary = () => { if (library) library.items.sort(SORT_CMP[libSort] || byName); };
+  const fetchLibrary = async () => { library = await api("/api/library"); sortLibrary(); return library; };
+  function tlLabel(f) {          // timeline frame -> where it sits in the edit, as time from the timeline start
+    const fps = (library && library.fps) || 29.97, s = Math.floor(f / fps);
+    const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), sec = String(s % 60).padStart(2, "0");
+    return h ? `${h}:${String(m).padStart(2, "0")}:${sec}` : `${m}:${sec}`;
+  }
+
   // ------------------------------------------------------------ library
   const picked = new Set();     // ids (latest version of each card) chosen for a batch change
   let selMode = false, lastPick = null, shownIds = [];
@@ -75,9 +96,9 @@
     $("#player").hidden = true; $("#library").hidden = false; $("#statusGroup").hidden = true;
     $("#crumbs").innerHTML = "";
     video.pause(); video.removeAttribute("src"); video.load();
-    try { library = await api("/api/library"); } catch (e) { $("#grid").innerHTML = `<p class="empty">${esc(e.message)}</p>`; return; }
+    try { await fetchLibrary(); } catch (e) { $("#grid").innerHTML = `<p class="empty">${esc(e.message)}</p>`; return; }
     renderLibrary();
-    pollTimer = setInterval(async () => { try { library = await api("/api/library"); renderLibrary(); } catch {} }, 8000);
+    pollTimer = setInterval(async () => { try { await fetchLibrary(); renderLibrary(); } catch {} }, 8000);
   }
   function renderLibrary() {
     const items = library.items;
@@ -99,7 +120,7 @@
           <span class="kind">${i.kind === "image" ? "Picture" : "Video"}</span>
         </div>
         <div class="meta"><div class="title" title="${esc(i.name)}">${esc(i.name)}</div>
-          <div class="sub">${i.folder ? `<span>${esc(i.folder)}</span>` : ""}<span>${new Date(i.modified * 1000).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })}</span>
+          <div class="sub">${i.folder ? `<span>${esc(i.folder)}</span>` : ""}${i.timeline != null ? `<span class="tl" title="Where it sits on the edit timeline (frame ${Math.round(i.timeline)})">⏱ ${tlLabel(i.timeline)}</span>` : ""}<span>${new Date(i.modified * 1000).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })}</span>
           ${open ? `<span class="open">${open} open note${open > 1 ? "s" : ""}</span>` : ""}</div></div></a>`;
     }).join("");
     renderSelBar();
@@ -115,6 +136,10 @@
     $$("#grid .card").forEach((c) => c.classList.toggle("picked", picked.has(c.dataset.id)));
   }
   $("#libTabs").onclick = (e) => { const b = e.target.closest("button"); if (b) { libFilter = b.dataset.f; setHashQuiet(libHash()); $(".brand").href = libHash(); renderLibrary(); } };
+  $("#libSort").onchange = () => {
+    libSort = $("#libSort").value; localStorage.setItem("review.sort", libSort);
+    setHashQuiet(libHash()); $(".brand").href = libHash(); sortLibrary(); library && renderLibrary();
+  };
   $("#libSearch").oninput = () => { libQuery = $("#libSearch").value; setHashQuiet(libHash()); $(".brand").href = libHash(); library && renderLibrary(); };
   $("#selBtn").onclick = () => { if (selMode || picked.size) { selMode = false; picked.clear(); } else selMode = true; renderSelBar(); };
   $("#grid").addEventListener("click", (e) => {
@@ -142,7 +167,7 @@
     catch (err) { alert("Could not change the status: " + err.message); return; }
     picked.clear(); selMode = false;
     toast(`${ids.length} marked “${STATUS_LABEL[st]}”`);
-    library = await api("/api/library"); renderLibrary();
+    await fetchLibrary(); renderLibrary();
   });
   let toastT = null;
   function toast(t) { const el = $("#toast"); el.textContent = t; el.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => (el.hidden = true), 2600); }
@@ -206,7 +231,7 @@
   }
 
   async function renderCrumbs() {
-    if (!library) { try { library = await api("/api/library"); } catch { library = { items: [] }; } }
+    if (!library) { try { await fetchLibrary(); } catch { library = { items: [] }; } }
     if (!cur) return;
     const stack = library.items.find((i) => i.versions.some((v) => v.id === cur.id));
     const versions = stack ? stack.versions : [];
@@ -239,7 +264,7 @@
     return { prev, next, pos: idx >= 0 ? shown.indexOf(items[idx]) : -1, total: shown.length };
   }
   async function goClip(dir) {
-    try { library = await api("/api/library"); } catch {}
+    try { await fetchLibrary(); } catch {}
     const nb = neighbours(), it = dir > 0 ? nb.next : nb.prev;
     if (it) location.hash = mediaHash(it.id);
     else { toast(dir > 0 ? "That was the last clip in this list." : "This is the first clip in this list."); renderCrumbs(); }
