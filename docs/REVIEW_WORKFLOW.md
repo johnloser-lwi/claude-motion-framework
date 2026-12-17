@@ -9,6 +9,7 @@ For individual scenes the clip library remains available on the same server.
    frame (from the VO), every camera move and the event it peaks on, and `at` (the scene's first frame on the edit
    timeline). The checker holds the scene to it. With `at` set, every render carries the timeline's own sound
    under the scene (tools/timeline_audio.py), so timing is reviewed by ear on the review page.
+   - For lists, [map the spoken ideas to rows](LISTS.md) and time each entrance to the current cut.
    - **Check composition before building.** Follow [Composition before animation](ANIMATION_FUNDAMENTALS.md#composition-before-animation).
      Time the storyboard panels to the actual cues. Inspect the visible group at each reveal, exit and
      mid-move framing. Fix empty gaps, undersized subjects, drifting groups and unbalanced holds here.
@@ -19,6 +20,7 @@ For individual scenes the clip library remains available on the same server.
    rules). Compare rendered frames with the boards at the opening, reveals, exits, move midpoints, fullest layout
    and last frame. Inspect balance at thumbnail size and readability at full size. Play through with audio to
    catch awkward holds or spacing changes between panels.
+   For lists, run the [list review checklist](LISTS.md#review-before-rendering) with audio before delivery.
 4. **Deliver** with `ss_render.py` (never 1x H.264) and place it where the user reviews.
 5. **Feedback**: the user leaves notes on the **review page** (`tools/review_server.py`, http://localhost:8765):
    each note is pinned to a frame or a frame range, may carry a drawing, and has a snapshot PNG of the frame as they

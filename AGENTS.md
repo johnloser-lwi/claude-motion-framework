@@ -8,6 +8,7 @@ Open the appropriate workflow as a text file if your agent has no skill loader.
 | Task | Workflow |
 | --- | --- |
 | Study references | [.claude/skills/learn-style/SKILL.md](.claude/skills/learn-style/SKILL.md) |
+| Write or review a list | [On-screen lists](docs/LISTS.md) |
 | Build motion graphics | [.claude/skills/make-mg/SKILL.md](.claude/skills/make-mg/SKILL.md) |
 | Open the branded full-cut review | [docs/TIMELINE_REVIEW.md](docs/TIMELINE_REVIEW.md) |
 | Apply review notes | [.claude/skills/revise/SKILL.md](.claude/skills/revise/SKILL.md) |

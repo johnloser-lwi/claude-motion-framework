@@ -105,6 +105,7 @@ python3 ss_render.py my_scene MyScene                             # delivery: re
 
 ## Hard rules
 
+- For lists, follow [Writing and reviewing on-screen lists](docs/LISTS.md) during planning and revisions. Check each row against the full spoken thought.
 - Every scene has `plan.json` (events + the event each camera move peaks on) and passes `tools/check_scene.py`
   before it is shown, placed or rendered. The render scripts refuse otherwise. A failing rule is fixed, or reported
   to the user; a waiver in plan.json needs the user's own words.

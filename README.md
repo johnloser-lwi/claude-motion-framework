@@ -160,6 +160,8 @@ If Claude is connected to DaVinci Resolve, you can just say:
 
 > **Make the animation for the yellow marker at 01:02:15.**
 
+For bullet points, the kit [checks each row against the full passage](docs/LISTS.md) so a shorter list still carries the speaker’s main ideas.
+
 ## 8. Get the finished video
 
 When it's ready, Claude tells you. The finished video is in your copy, in the folder **project → renders**.

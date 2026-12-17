@@ -17,6 +17,7 @@ Work through these steps in order. Don't skip the plan or the check: renders ref
 
 ## 2. Plan (plan.json in the scene folder, before any build code)
 - Get the words and their frames (marker + transcript, or the user's timings; convert seconds to frames).
+- For lists, [map each main idea to its spoken cue](../../../docs/LISTS.md) before writing the board. Keep examples with their parent idea.
 - Write `plan.json`:
   ```json
   {"length": 150, "at": 3612,

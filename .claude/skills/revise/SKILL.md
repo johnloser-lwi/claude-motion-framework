@@ -23,6 +23,8 @@ description: Handle the user's review notes on MG scenes in this framework (from
   write the rule down (look: STYLE.md; motion: ANIMATION_FUNDAMENTALS.md or STYLE.md; checkable values:
   style/checks.json).
 
+For list notes, [review the full passage](../../../docs/LISTS.md) before proposing shorter wording. Identify any missing idea and verify the last row has time to read.
+
 ## Apply (only after "go ahead")
 - Change only what the notes ask. "Add X" is an addition: never redo an approved move to make room for it.
 - An attached asset is **copied** into the scene before use, never linked from the review folder (it sits next to
