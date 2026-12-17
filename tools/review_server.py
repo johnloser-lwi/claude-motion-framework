@@ -44,6 +44,11 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlparse
 
+if __package__:
+    from . import timeline_review
+else:
+    import timeline_review
+
 FRAMEWORK = Path(__file__).resolve().parent.parent
 UI_DIR = FRAMEWORK / "review"
 VIDEO_EXT = {".mp4", ".mov", ".m4v", ".webm", ".mkv"}
@@ -58,6 +63,8 @@ ATTACH_CSP = "sandbox; default-src 'none'; img-src 'self' data:; media-src 'self
 
 ROOTS: list[Path] = []
 ALLOW_CPU = False
+TIMELINE = None
+TIMELINE_FONTS = {}
 LOCK = threading.Lock()
 PROBE_CACHE: dict[str, dict] = {}
 JOBS: dict[str, dict] = {}  # preview jobs by cache key
@@ -447,7 +454,16 @@ class Handler(BaseHTTPRequestHandler):
         q = {k: v[0] for k, v in parse_qs(u.query).items()}
         path = unquote(u.path)
         try:
-            if path in ("/", "/index.html"):
+            if path == "/api/timeline":
+                return self.send_json(TIMELINE or {})
+            if path.startswith("/timeline-font/"):
+                font = TIMELINE_FONTS.get(path.split("/")[-1])
+                return self.send_file(font) if font else self.fail(404, "Unknown weight")
+            if path == "/timeline" or (path == "/" and TIMELINE):
+                if not TIMELINE:
+                    return self.fail(404, "No full cut configured")
+                return self.send_file(UI_DIR / "timeline.html", "text/html; charset=utf-8")
+            if path in ("/", "/library", "/index.html"):
                 return self.send_file(UI_DIR / "index.html", "text/html; charset=utf-8")
             if path.startswith("/ui/"):
                 f = (UI_DIR / path[4:]).resolve()
@@ -531,6 +547,11 @@ class Handler(BaseHTTPRequestHandler):
                     "attachments": self.check_attachments(p, c.get("attachments")),
                     "resolved": False, "replies": [],
                 }
+                if TIMELINE and data["id"] == TIMELINE["id"]:
+                    try:
+                        c["timeline"] = timeline_review.context(TIMELINE, c["frame"])
+                    except ValueError as err:
+                        return self.fail(400, str(err))
                 snap = data.get("snapshot")
                 if snap and snap.startswith("data:image/png;base64,"):
                     import base64
@@ -652,10 +673,12 @@ class Handler(BaseHTTPRequestHandler):
 
 
 def main():
-    global ALLOW_CPU
+    global ALLOW_CPU, TIMELINE, TIMELINE_FONTS
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--root", action="append", help="folder to review (repeatable); default project/renders "
                                                      "and project/blender/previews")
+    ap.add_argument("--timeline", type=Path, help="Full-cut manifest (default timeline.json in a served root)")
+    ap.add_argument("--library-only", action="store_true", help="Start with just the clip library")
     ap.add_argument("--port", type=int, default=8765)
     ap.add_argument("--allow-cpu-preview", action="store_true",
                     help="allow a CPU encoder for previews if the GPU encoder fails")
@@ -670,8 +693,18 @@ def main():
             print(f"skipping missing folder: {rp}", file=sys.stderr)
     if not ROOTS:
         sys.exit("no folders to review")
+    if not a.library_only:
+        cfg = a.timeline or next((r / timeline_review.CONFIG for r in ROOTS
+                                  if (r / timeline_review.CONFIG).is_file()), None)
+        if cfg:
+            try:
+                TIMELINE, TIMELINE_FONTS = timeline_review.load(
+                    cfg.resolve(), ROOTS, FRAMEWORK / "style", probe)
+            except (OSError, ValueError, KeyError, TypeError, AttributeError, ZeroDivisionError) as exc:
+                ap.error(f"Check {cfg} ({exc}). Use --library-only to review clips separately.")
+            print(f"Timeline review: {TIMELINE['title']} ({len(TIMELINE['markers'])} markers)")
     srv = ThreadingHTTPServer(("127.0.0.1", a.port), Handler)
-    print(f"Review page: http://localhost:{a.port}  ({len(ROOTS)} folder(s))", flush=True)
+    print(f"Review page: http://127.0.0.1:{srv.server_port}  ({len(ROOTS)} folder(s))", flush=True)
     for r in ROOTS:
         print(f"  {r}", flush=True)
     try:

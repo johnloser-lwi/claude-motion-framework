@@ -1,0 +1,103 @@
+:root {
+  --paper: #f9fafb;
+  --ink: #1e2630;
+  --accent: #598ce0;
+  --secondary: #425ca4;
+  --line: color-mix(in srgb, var(--ink) 19%, var(--paper));
+  --sub: color-mix(in srgb, var(--ink) 74%, var(--paper));
+  --highlight: color-mix(in srgb, var(--accent) 21%, var(--paper));
+}
+* { box-sizing: border-box }
+body { margin: 0; background: var(--paper); color: var(--ink); font: 14px/1.5 KitReview, system-ui, sans-serif }
+main { margin: auto; padding: 3vw; max-width: 1720px }
+header, nav, .control, .transport { display: flex; align-items: center; gap: 10px }
+header, .transport { justify-content: space-between; padding-bottom: 20px }
+header > div:first-child { min-width: 0 }
+header .control { flex-shrink: 0; gap: 18px }
+h1,h2 { margin: 0; font-weight: 600; line-height: 1.22; letter-spacing: -.035em; overflow-wrap: anywhere }
+h1 { font-size: clamp(25px,2.5vw,38px) }
+h2 { font-size: 23px; margin: 6px 0 }
+small,label { color: var(--sub); letter-spacing: .135em; font-weight: 600; font-size: 11px; text-transform: uppercase }
+#client::before { content: ""; display: inline-block; width: 7px; height: 12px; margin: 0 17px 0 3px; transform: skew(-30deg); background: var(--secondary); box-shadow: 10px 0 var(--accent) }
+.layout { display: grid; grid-template-columns: minmax(0,1.85fr) minmax(335px,1fr); gap: 2.5vw }
+video { width: 100%; background: #151515; display: block; max-height: 66vh; aspect-ratio: 16/9 }
+a { font-size: 13px; color: inherit; text-underline-offset: 3px; text-decoration-color: var(--accent) }
+button { font: inherit; color: inherit; cursor: pointer; border: 1px solid var(--line); padding: 6px 10px; background: transparent; border-radius: 5px }
+button:disabled { opacity: .5; cursor: default }
+button:hover, #markers button[aria-current=true] { background: var(--highlight) }
+button[aria-pressed=true], #save { background: var(--ink); color: var(--paper) }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px }
+.control, nav { gap: 7px; flex-wrap: wrap; font-size: 12px }
+.control a { margin-left: auto }
+nav { margin-bottom: 14px }
+i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 6px }
+time { font: 13px ui-monospace, monospace; white-space: nowrap }
+.transport { padding: 14px 0 18px; font-size: 13px }
+#markers { border-top: 1px solid var(--line); overflow: auto; max-height: calc(100vh - 235px); min-height: 14rem }
+#markers button { display: flex; align-items: baseline; width: 100%; gap: 11px; padding: 13px 9px; border: 0; border-bottom: 1px solid var(--line); text-align: left; border-radius: 0; overflow-wrap: anywhere }
+#description, #saved button { white-space: pre-wrap; overflow-wrap: anywhere; text-align: left }
+#description { margin: 0 0 12px; color: var(--sub) }
+form { margin: 15px 0 }
+textarea { resize: vertical; display: block; width: 100%; background: transparent; border: 1px solid var(--line); padding: 10px; font: inherit; color: inherit; margin: 6px 0; border-radius: 5px }
+#saved button { border: 0; padding: 9px 5px; width: 100% }
+footer { font-size: 12px; color: var(--sub); margin-top: 15px }
+#error { border-left: 3px solid var(--accent); padding: 10px }
+@media(max-width:860px) {
+  .layout { display: flex; flex-direction: column }
+  #markers { max-height: 380px; min-height: unset }
+  main { padding: 16px }
+  #spec, footer { display: none }
+  header .control { margin-left: 12px }
+  nav { margin-top: 18px }
+  .transport { font-size: 12px }
+  time { font-size: 12px }
+}
+#stage { position: relative; margin:auto }
+#ink { position:absolute; inset:0; width:100%; height:100%; pointer-events:none }
+#stage.drawing #ink { pointer-events:auto; cursor:crosshair; touch-action:none }
+#toolbar { padding:10px 0 0 }
+[hidden] { display:none!important }
+#color { width:28px; padding:0; border:none; background:transparent }
+#saved a { flex-shrink:0 }
+#saved span { color:var(--sub); font-size:12px; flex-shrink:0 }
+
+#saved > article { border-top:1px solid var(--line); padding:8px 0 }
+#saved .control button { width:auto; padding:4px 7px }
+#saved .reply { margin:6px 0 8px 18px; overflow-wrap:anywhere; white-space:pre-wrap }
+#saved .replyForm { margin:5px; display:flex; gap:6px }
+#saved .replyForm input { background:transparent; color:inherit; border:1px solid var(--line); padding:7px; flex:1 }
+#saved .replyForm button { width:auto }
+#uploads button { overflow-wrap:anywhere }
+#uploads:empty { display:none }
+
+/* Keep native playback for the full cut. The marker has a frame-based transport. */
+#scope { display:flex; border:1px solid var(--line); border-radius:6px; padding:2px; gap:2px }
+#scope button { border:0; font-size:13px; white-space:nowrap }
+#player { margin:auto; background:var(--paper); color:var(--ink) }
+#player:fullscreen { display:flex; flex-direction:column; justify-content:center }
+#player:fullscreen #stage { max-width:100%!important; width:auto; max-height:calc(100vh - 66px) }
+#player:fullscreen video { max-height:calc(100vh - 66px); width:auto; max-width:100vw; margin:auto }
+#player:fullscreen #regionBar { padding:14px 22px }
+#regionBar { display:flex; align-items:center; gap:12px; padding:14px 0 10px; border-bottom:1px solid var(--line) }
+#regionBar button { font-size:12px; padding:6px 9px }
+#play { min-width:68px; background:var(--ink); color:var(--paper) }
+#sound { min-width:66px }
+#expand { font-size:17px!important; line-height:1.1 }
+#position { font-size:12px; text-align:right; font-variant-numeric:tabular-nums }
+#rail { position:relative; flex:1; display:flex; align-items:center; min-width:60px; height:30px }
+#scrub { width:100%; min-width:0; margin:0; height:26px; accent-color:var(--ink); cursor:ew-resize; touch-action:none }
+#pins { position:absolute; inset:0 8px; pointer-events:none }
+#pins span { position:absolute; top:0; width:5px; height:5px; transform:translateX(-50%); border-radius:50%; background:var(--secondary) }
+#player.scoped video { cursor:pointer }
+@media (max-width:1160px) {
+  .transport { display:grid; grid-template-columns:auto 1fr auto }
+  #scope { grid-column:1/-1; grid-row:1; justify-self:center }
+  #clock { text-align:center }
+}
+@media (max-width:520px) {
+  #regionBar { gap:6px; flex-wrap:wrap }
+  #rail { order:-1; flex-basis:100% }
+  #position { margin-right:auto }
+  .transport { gap:7px }
+  .transport > button { padding:6px 7px }
+}

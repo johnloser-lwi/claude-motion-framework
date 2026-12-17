@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="icon" href="data:,">
+  <title>Timeline review</title>
+  <link rel="stylesheet" href="/ui/timeline.css">
+  <script src="/ui/draw.js" defer></script>
+  <script src="/ui/timeline.js" defer></script>
+</head>
+<body>
+<main>
+  <header>
+    <div><small id="client"></small><h1 id="title">Timeline review</h1></div>
+    <div class="control"><small id="spec"></small><a href="/library">Clip library ↗</a></div>
+  </header>
+  <div role="alert" id="error" hidden></div>
+  <div class="layout">
+    <section>
+      <div id="player">
+        <div id="stage"><video id="cut" controls playsinline preload="metadata"></video><canvas id="ink" aria-label="Draw on the paused frame"></canvas></div>
+        <div id="regionBar" hidden>
+          <button id="play">Play</button>
+          <div id="rail">
+            <div id="pins" aria-hidden="true"></div>
+            <input id="scrub" type="range" min="0" step="1" value="0" aria-label="Frame in marker">
+          </div>
+          <time id="position"></time>
+          <button id="sound">Mute</button>
+          <button id="expand" title="Full screen" aria-label="Full screen">⛶</button>
+        </div>
+      </div>
+      <div id="toolbar" class="control" hidden>
+        <button data-tool="pen" aria-pressed="true">Pen</button>
+        <button data-tool="arrow">Arrow</button>
+        <button data-tool="rect">Box</button>
+        <button data-tool="ellipse">Circle</button>
+        <input type="color" id="color" value="#ff3b30" aria-label="Stroke color">
+        <button id="undo">Undo</button><button id="clear">Clear</button>
+      </div>
+      <div class="transport">
+        <button id="prev">← Previous</button>
+        <div id="scope" role="group" aria-label="Playback range">
+          <button id="full" aria-pressed="true">Full timeline</button>
+          <button id="region" aria-pressed="false" disabled>Marker region</button>
+        </div>
+        <time id="clock" title="Resolve timecode"></time>
+        <button id="next">Next →</button>
+      </div>
+      <small id="category"></small>
+      <h2 id="heading"></h2>
+      <p id="description"></p>
+      <div class="control">
+        <button id="back">−1 frame</button>
+        <button id="ahead">+1 frame</button>
+        <button id="loop" aria-pressed="false">Loop cue</button>
+        <button id="draw" aria-pressed="false">Draw</button>
+        <button id="attach">Attach files</button>
+        <input type="file" hidden multiple id="files">
+      </div>
+      <form id="feedback">
+        <label for="note">Frame note</label>
+        <div class="control" id="uploads"></div>
+        <textarea id="note" rows="2" placeholder="Pause on a frame to leave a note"></textarea>
+        <div class="control">
+          <button id="save" type="submit" disabled>Save note</button>
+          <button id="download" type="button">Download notes</button>
+          <button id="import" type="button" disabled title="Bring in text notes exported by a browser-only review">Import notes</button>
+          <input type="file" hidden id="legacy" accept="application/json,.json">
+          <span id="count" role="status"></span>
+        </div>
+      </form>
+      <div id="saved"></div>
+    </section>
+    <aside>
+      <nav aria-label="Filter by marker"></nav>
+      <div id="markers"></div>
+      <footer>Arrow keys jump between cues. Comma and period step one frame. In a marker region, drag the slider or use its arrow keys for frame control.</footer>
+    </aside>
+  </div>
+</main>
+</body>
+</html>

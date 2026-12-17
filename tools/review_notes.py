@@ -113,7 +113,7 @@ def cmd_list(a):
         n_open += sum(1 for c in cs if not c.get("resolved"))
         out.append({"file": str(m or sc), "status": rev.get("status"), "fps": round(fps, 3), "notes": [
             {**{k: c.get(k) for k in ("id", "author", "created", "text", "frame", "frame_end", "resolved")},
-             "where": where(c), "timecode": tc(c.get("frame"), fps),
+             "where": where(c), "timecode": tc(c.get("frame"), fps), "timeline": c.get("timeline"),
              "snapshot": str(sc.parent / c["snapshot"]) if c.get("snapshot") else None,
              "drawing": [d.get("tool") for d in c.get("drawing", [])],
              "attachments": [{"path": str(sc.parent / x["file"]), "name": x.get("name"), "kind": x.get("kind"),
@@ -131,6 +131,9 @@ def cmd_list(a):
         for c in f["notes"]:
             mark = "done" if c["resolved"] else "open"
             t = f" ({c['timecode']})" if c["timecode"] else ""
+            if c.get("timeline"):
+                item = c["timeline"]
+                t = f" (edit {item['tc']}" + (f", {item['cue']} +{item['cueFrame']}f" if item['cue'] else "") + ")"
             draw = f"  drawing: {', '.join(c['drawing'])}" if c["drawing"] else ""
             empty = "(drawing only)" if c["drawing"] else "(attachments only)"
             print(f"- [{mark}] {c['id']}  {c['where']}{t}  {c['author']}: {c['text'] or empty}{draw}")

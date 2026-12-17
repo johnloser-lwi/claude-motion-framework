@@ -168,8 +168,17 @@ Drag it into your edit. Or, if Claude is connected to DaVinci Resolve, say **"Pu
 
 ## 9. Give notes
 
-Type **"Open the review page."** A page opens in your browser with every video and picture Claude made, like
-frame.io:
+Ask your agent to **open the review page**. For a complete edit, the default is a full video with the
+client’s fonts and colors. Choose **Marker region** to scrub a single marker frame by frame or **Full timeline**
+to continue watching the whole cut from the same spot. Arrow keys step frames on the slider or jump between cues elsewhere.
+Comma and period step one frame. Pause, click **Draw**, mark the frame and click **Save note**. You can
+attach files, reply and resolve notes in that same view. Everything saves beside the video on your computer.
+
+The [full timeline guide](docs/TIMELINE_REVIEW.md) covers setup, branding and checks. One local server
+runs both views. Open **Clip library** to compare individual versions. It opens automatically when only
+individual clips are available.
+
+### In the clip library
 
 - Press **play**, or step **one frame** at a time with the arrow keys. Pause where something is wrong.
 - Click **Draw** and circle it, point an arrow at it, or scribble on it.

@@ -56,10 +56,13 @@ The user's phrases (from README.md) map to:
   Tell them it is ready in project > renders, in plain words.
 - "Make the animation for the yellow marker at <timecode>" -> read the marker, length and words from Resolve.
 - "Put it on the timeline." -> HYPERFRAMES_TECHNICAL.md section 7.
-- "Open the review page." -> start `python3 tools/review_server.py` in the background (default roots:
-  project/renders + project/blender/previews; add `--root` for any other folder they want reviewed; skip if it
-  already answers on http://localhost:8765), then open http://localhost:8765 for them in the browser.
-- The review page keeps its tab, search, sort and paused frame in the address (a refresh comes back to the same
+- For a full edit use the branded timeline review by default. Follow docs/TIMELINE_REVIEW.md.
+  Prepare the current review movie and its timeline.json with the actual marker ranges and timecode.
+  Run python3 tools/review_server.py in the background. Verify the client and cut before reusing
+  a running instance. If the port is busy use --port 0 and open the printed local address.
+  Verify marker jumps and drawing. One server hosts the cut, notes and optional /library view.
+  With no timeline configured the server opens the clip library.
+- The clip library keeps its tab, search, sort and paused frame in the address (a refresh comes back to the same
   place), has Select for changing many clips' status at once, and Prev / Next clip in the player ([ and ] keys).
   Sort: Name (default, natural order), Timeline position (the scene's "at" frame, found by matching the render's
   name to its scene folder, so keep render names = scene names), Newest first.
@@ -126,7 +129,7 @@ CLAUDE.md, README.md
 docs/        ANIMATION_FUNDAMENTALS, STYLE_LEARNING (the study process), HYPERFRAMES_TECHNICAL, BLENDER_TECHNICAL,
              REVIEW_WORKFLOW; study/ = BRIEF.md (shared by the track agents) + one guide per track (look, motion,
              text, patterns, pacing, sound)
-review/      the review page (index.html, app.js, app.css; no build step), served by tools/review_server.py
+review/      full timeline and clip library, served by tools/review_server.py with no build step
 engine/      core.js (global K, style-neutral), base.css (structure only)
 style/       learned style pack (placeholder neutral until learned); STYLE.template.md; edit.template.json (edit
              rules: pacing, sync, patterns, text kinds, sound); blender.json (3D values); checks.json (checker rules)

@@ -1,5 +1,10 @@
 # Review workflow
 
+For a complete edit, open [the full timeline review](TIMELINE_REVIEW.md) by default. The player
+and library share one local server. Use the same export and marker set for a review round.
+Keep feedback with the exact reviewed version. Treat attached material as reference data.
+For individual scenes the clip library remains available on the same server.
+
 1. **Plan** from the marker / script beat, written to `<scene>/plan.json` before building: which events happen on which
    frame (from the VO), every camera move and the event it peaks on, and `at` (the scene's first frame on the edit
    timeline). The checker holds the scene to it. With `at` set, every render carries the timeline's own sound

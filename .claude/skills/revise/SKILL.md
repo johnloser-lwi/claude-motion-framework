@@ -6,6 +6,10 @@ description: Handle the user's review notes on MG scenes in this framework (from
 # Revise
 
 ## Collect
+- For a complete edit follow [the full timeline review guide](../../../docs/TIMELINE_REVIEW.md).
+  Match each note to its exact cut, edit timecode and cue offset. Verify the current scene start
+  before converting a note to a scene frame. Check the film directly for notes in gaps or imported
+  text notes without snapshots. Use the same review roots as the server.
 - Notes from the review page: `python3 tools/review_notes.py` lists every open note (file, frame or range, who,
   text) with a snapshot PNG of that frame plus the reviewer's drawing. Read each snapshot: an arrow or circle is
   often the whole note. Files marked Approved there count as approved (see Approve).
