@@ -541,6 +541,16 @@ function renderNotes(rev) {
     const b=button(c.text || (c.drawing?.length?"Drawing":"Attachment"),()=>jump(c.frame));
     const stamp=document.createElement("time");
     stamp.textContent=tc(c.frame)+(c.frame_end!=null?" – "+tc(c.frame_end):"");
+    // Earlier Script Sync comments used a single newline after the quoted passage.
+    const quote=c.frame_end!=null && c.text?.match(/^(“[^\r\n]*”)(?:\r?\n|$)/);
+    if(quote){
+      const passage=document.createElement("span");
+      passage.className="postedQuote";
+      passage.textContent=quote[1];
+      const message=c.text.slice(quote[0].length).replace(/^\r?\n/,"");
+      b.replaceChildren(passage);
+      if(message)b.append("\n\n"+message);
+    }
     b.prepend(stamp," ");
     row.append(b,actions);
     actions.append(
@@ -590,7 +600,7 @@ function syncDraft(){
 async function save(e) {
   e.preventDefault();
   const message=$("note").value.trim();
-  const text=draftQuote?[draftQuote.text,message].filter(Boolean).join("\n"):message;
+  const text=draftQuote?[draftQuote.text,message].filter(Boolean).join("\n\n"):message;
   if(busy || (!text&&!pending.length&&!attachments.length)) return;
   if(!data.image && (video.seeking||video.readyState<2)) return error(Error("Wait for the selected frame to load."));
   pausePlayback();
@@ -951,6 +961,11 @@ async function init() {
   document.addEventListener("dragover",e=>e.preventDefault());
   document.addEventListener("drop",e=>{e.preventDefault();addFiles(e.dataTransfer.files)});
   $("note").oninput=syncDraft;
+  $("note").onkeydown=e=>{
+    if(e.key!=="Enter"||!e.shiftKey||e.ctrlKey||e.altKey||e.metaKey||e.isComposing||e.defaultPrevented)return;
+    e.preventDefault();
+    if(!e.repeat)$("save").click();
+  };
   $("note").onfocus=()=>pausePlayback();
   $("import").onclick=()=>{pausePlayback();$("legacy").click()};
   $("legacy").onchange=()=>{importNotes($("legacy").files[0]);$("legacy").value=""};

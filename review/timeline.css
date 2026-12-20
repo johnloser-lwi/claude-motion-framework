@@ -203,7 +203,8 @@ h2 { font-size:17px; margin:0 }
 #draftQuote > div { min-width:0; flex:1 }
 #feedback:has(#draftQuote:not([hidden])) #draftTime { visibility:hidden }
 #quoteTime { font-size:11px; color:var(--accent); white-space:normal }
-#quoteText { margin:2px 0; max-height:8dvh; overflow:auto; overflow-wrap:anywhere; font-size:13px; color:#ccc }
+#quoteText { margin:2px 0; max-height:8dvh; overflow:auto; overflow-wrap:anywhere }
+#quoteText, #saved .postedQuote { color:#aaa; font-size:13px }
 #removeQuote { background:none; font-size:19px; padding:2px 7px }
 #removeQuote:hover { background:#393939 }
 #note::placeholder { color:var(--sub) }
