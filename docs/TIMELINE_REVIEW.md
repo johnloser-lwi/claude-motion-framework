@@ -85,6 +85,9 @@ including lead and tail gaps. **Repeats** cycles through possible repeated words
 partial starts. These are listening cues. Transcription can miss disfluencies and a gap can contain music.
 
 Double-click or right-click a word, drag across words or click a pause to open a floating menu.
+Choose **Quote** to put the passage and its time range in a comment draft. Add your instruction
+and send the comment in Notes. Removing the quote keeps your typed text. Quotes are regular
+comments with inclusive `frame` and `frame_end` values on the reviewed version, separate from removal flags.
 Use **Listen** to preview the passage. Click outside the menu or press Escape to dismiss it. A pause includes only whole
 frames inside the timed gap. **Flag removal** marks a range in Script Sync. The × button clears the selection.
 Click a flagged word or pause and choose **Unflag** to withdraw its range. **Clear flags** withdraws

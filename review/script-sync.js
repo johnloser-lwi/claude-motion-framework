@@ -331,7 +331,7 @@ const scriptSync=(()=>{
       document.querySelector(".noteFiles").prepend($("download"),$("import"));
       $("more").before($("latest"));
     }
-    const editing=small&&!!($("note").value||pending.length||attachments.length);
+    const editing=small&&!!(draftQuote||$("note").value||pending.length||attachments.length);
     choose(active()&&!editing,false,wasOpen||editing);
     showActions();
   }
@@ -348,6 +348,17 @@ const scriptSync=(()=>{
     $("flag").onclick=flag;$("dismiss").onclick=()=>clear();
     $("clearFlags").onclick=()=>unflag(flags,true);
     document.addEventListener("keydown",e=>{if(active()&&e.key==="Escape")clear()});
+    $("quote").onclick=()=>{
+      if(!selected||loading||!canMove())return;
+      const {from,to,items:tokens,text}=selected;
+      const words=tokens.filter(t=>!t.gap).map(t=>t.text).join(" ");
+      if(draftFrame!==null && draftFrame!==from &&
+         !confirm("Move the current draft to "+tc(from)+" and use this quote?"))return;
+      clear();
+      jump(from);
+      if(compact.matches)choose(false,true,true);
+      quoteSelection(from,to,words||text);
+    };
     $("listen").onclick=()=>{
       if(!selected||!canMove())return;
       jump(selected.from);listenEnd=selected.to;

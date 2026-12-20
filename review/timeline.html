@@ -53,7 +53,7 @@
         </div>
         <div id="scriptSelection" role="group" aria-label="Transcript selection actions" hidden>
           <span id="selectionInfo"></span>
-          <div class="control"><button id="listen">Listen</button><button id="flag">Flag removal</button><button id="unflag" hidden>Unflag</button><button id="dismiss" title="Clear selection (Esc)" aria-label="Clear selection">×</button></div>
+          <div class="control"><button id="listen">Listen</button><button id="quote" title="Quote selection in a comment">Quote</button><button id="flag">Flag removal</button><button id="unflag" hidden>Unflag</button><button id="dismiss" title="Clear selection (Esc)" aria-label="Clear selection">×</button></div>
         </div>
         <div id="transcript" aria-label="Timed transcript"></div>
         <span id="guide" role="status" class="srOnly"></span>
@@ -143,6 +143,10 @@
       <div id="saved" role="region" aria-label="Saved comments" tabindex="0"></div>
       <form id="feedback" aria-label="New frame comment">
         <div class="control" id="uploads"></div>
+        <div id="draftQuote" hidden>
+          <div><time id="quoteTime"></time><blockquote id="quoteText"></blockquote></div>
+          <button type="button" id="removeQuote" aria-label="Remove quote" title="Remove quote">×</button>
+        </div>
         <textarea id="note" rows="2" aria-label="Comment on this frame" placeholder="Write a new comment…"></textarea>
         <div class="control composerTools">
           <time id="draftTime" title="Comment timecode"></time>

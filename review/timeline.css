@@ -199,6 +199,13 @@ h2 { font-size:17px; margin:0 }
   background:transparent; border:0; outline:none; margin:0 0 8px; padding:2px 3px;
   line-height:1.45; resize:none; max-height:14dvh
 }
+#draftQuote { display:flex; align-items:flex-start; gap:6px; margin-bottom:8px; border-left:2px solid var(--accent); padding-left:9px }
+#draftQuote > div { min-width:0; flex:1 }
+#feedback:has(#draftQuote:not([hidden])) #draftTime { visibility:hidden }
+#quoteTime { font-size:11px; color:var(--accent); white-space:normal }
+#quoteText { margin:2px 0; max-height:8dvh; overflow:auto; overflow-wrap:anywhere; font-size:13px; color:#ccc }
+#removeQuote { background:none; font-size:19px; padding:2px 7px }
+#removeQuote:hover { background:#393939 }
 #note::placeholder { color:var(--sub) }
 #feedback .composerTools { flex-wrap:nowrap; gap:6px }
 #draftTime { margin-right:auto; padding:3px 5px; border-radius:4px; color:var(--accent); background:var(--highlight); font-size:11px }

@@ -570,16 +570,27 @@ function renderNotes(rev) {
   showPins();paint();
 }
 // Follow playback until the reviewer starts a draft, then keep its original frame.
-let draftFrame=null;
+let draftFrame=null, draftQuote=null;
+function quoteSelection(from,to,text){
+  draftFrame=from;
+  draftQuote={to,text:"“"+text+"”"};
+  $("quoteTime").textContent=tc(from)+" – "+tc(to);
+  $("quoteText").textContent=draftQuote.text;
+  $("quoteText").scrollTop=0;
+  syncDraft();
+  $("note").focus({preventScroll:true});
+}
 function syncDraft(){
-  const hasDraft=$("note").value.trim()||attachments.length||pending.length;
+  $("draftQuote").hidden=!draftQuote;
+  const hasDraft=draftQuote||$("note").value.trim()||attachments.length||pending.length;
   draftFrame=hasDraft?(draftFrame??frame()):null;
   $("draftTime").textContent=tc(draftFrame??frame());
   $("save").disabled=busy||!hasDraft;
 }
 async function save(e) {
   e.preventDefault();
-  const text=$("note").value.trim();
+  const message=$("note").value.trim();
+  const text=draftQuote?[draftQuote.text,message].filter(Boolean).join("\n"):message;
   if(busy || (!text&&!pending.length&&!attachments.length)) return;
   if(!data.image && (video.seeking||video.readyState<2)) return error(Error("Wait for the selected frame to load."));
   pausePlayback();
@@ -595,10 +606,11 @@ async function save(e) {
     const ctx=snap.getContext("2d");ctx.drawImage(data.image?$("still"):video,0,0,snap.width,snap.height);
     drawShapes(ctx,snap.width,snap.height,pending,false);
     const comment={text,frame:f,time:f/fps,author:localStorage.getItem("review.name")||"Reviewer",drawing:pending};
+    if(draftQuote)comment.frame_end=draftQuote.to;
     comment.attachments=await upload();
     const result=await api("/api/comment",{id:data.id,comment,snapshot:snap.toDataURL("image/png")});
     pending=[];attachments.length=0;$("uploads").replaceChildren();$("note").value="";$("error").hidden=true;
-    draftFrame=null;drawMode(false);renderNotes(result.review);
+    draftQuote=null;draftFrame=null;drawMode(false);renderNotes(result.review);
   }catch(err){error(err)}
   finally{busy=false;$("note").disabled=false;syncDraft()}
 }
@@ -644,7 +656,7 @@ let catalog, loading=false, syncing=false;
 const positions=new Map(), modes=new Map();
 const stackFor=id=>catalog.clips.find(s=>s.versions.some(v=>v.id===id));
 const isCut=id=>catalog.cuts.some(c=>c.id===id);
-const dirty=()=>busy||stroke||pending.length||attachments.length||$("note").value.trim()||$("saved").querySelector("form");
+const dirty=()=>busy||!!draftQuote||stroke||pending.length||attachments.length||$("note").value.trim()||$("saved").querySelector("form");
 let clipFilter="All";
 function clipFilters(){
   const nav=document.querySelector("nav");
@@ -942,6 +954,10 @@ async function init() {
   $("note").onfocus=()=>pausePlayback();
   $("import").onclick=()=>{pausePlayback();$("legacy").click()};
   $("legacy").onchange=()=>{importNotes($("legacy").files[0]);$("legacy").value=""};
+  $("removeQuote").onclick=()=>{
+    if(busy)return;
+    draftQuote=null;syncDraft();$("note").focus({preventScroll:true});
+  };
   $("feedback").onsubmit=save;$("download").onclick=download;
   // Browsers can turn on :focus-visible for a clicked control after a playback shortcut.
   const root=document.documentElement;
