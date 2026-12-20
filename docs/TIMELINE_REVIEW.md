@@ -148,7 +148,7 @@ Use the actual fractional rate, for example 30000/1001. A semicolon before the f
 
 ## Shared player appearance
 
-Use the same charcoal interface, orange highlights and system typography for every project. Client names are plain text. Client logos, fonts and palettes belong in the footage. The player ignores old brand overrides. Marker colors and group labels retain their editorial meaning.
+Use the same charcoal interface, orange highlights and bundled Inter typeface for every project. The colours, radii and basic controls of every page live in `review/theme.css`. Client names are plain text. Client logos, fonts and palettes belong in the footage. The player ignores old brand overrides. Marker colors and group labels retain their editorial meaning.
 
 On desktop, keep Markers and Script Sync to the left of the player and Notes on the right. Tablets use one tabbed panel on the right. Portrait phones put the tabs below the video. Swipe up to shrink the video and pull down at the top to expand it. Keep private editorial instructions out of visible marker descriptions unless the editor wants them there.
 

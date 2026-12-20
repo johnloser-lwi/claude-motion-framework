@@ -1,14 +1,36 @@
-<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Motion Review · Connect</title>
-<link rel="stylesheet" href="/ui/fonts/inter.css">
-<style>body{background:#000;color:#eee;font:16px Inter,system-ui;max-width:32rem;margin:15vh auto;padding:24px}h1{color:#ff9148}</style>
-<h1>Motion Review</h1><p id="message">Connecting to the Mac…</p>
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Motion Review · Connect</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 30 30%22%3E%3Crect width=%2230%22 height=%2230%22 rx=%228%22 fill=%22%23ff9148%22/%3E%3Cpath d=%22M11 8.5 21.5 15 11 21.5Z%22 fill=%22%23151619%22/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="/ui/theme.css">
+  <style>
+    body { display: grid; place-items: center; min-height: 100dvh; padding: 24px }
+    main { width: min(100%, 360px); padding: 32px 28px; border-radius: 16px; background: var(--panel); text-align: center }
+    svg { width: 44px; height: 44px }
+    h1 { margin: 14px 0 6px; font-size: 19px }
+    p { margin: 0; color: var(--sub); font-size: 14px }
+  </style>
+</head>
+<body>
+<main>
+  <svg viewBox="0 0 30 30" aria-hidden="true"><rect width="30" height="30" rx="8" fill="#ff9148"/><path d="M11 8.5 21.5 15 11 21.5Z" fill="#151619"/></svg>
+  <h1>Motion Review</h1>
+  <p id="message">Connecting to the Mac…</p>
+</main>
 <script>
-(async()=>{
-  const ticket=new URLSearchParams(location.hash.slice(1)).get("pair");
-  history.replaceState(null,"","/");
-  const response=ticket?await fetch("/api/pair",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({ticket})}):await fetch("/api/projects");
-  if(response.ok)location.replace("/projects");
-  else document.getElementById("message").textContent="Open a fresh link from Connect device on the Mac dashboard.";
-})().catch(()=>document.getElementById("message").textContent="The Mac is unavailable. Check the network and try again.");
-</script></html>
+// Trades the one-time ticket in the link for a session, then opens the projects.
+(async () => {
+  const ticket = new URLSearchParams(location.hash.slice(1)).get("pair");
+  history.replaceState(null, "", "/");
+  const response = ticket
+    ? await fetch("/api/pair", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({ticket})})
+    : await fetch("/api/projects");
+  if (response.ok) location.replace("/projects");
+  else document.getElementById("message").textContent = "Open a fresh link from Connect device on the Mac dashboard.";
+})().catch(() => document.getElementById("message").textContent = "The Mac is unavailable. Check the network and try again.");
+</script>
+</body>
+</html>

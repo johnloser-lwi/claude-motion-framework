@@ -1,40 +1,74 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Motion Review · Projects</title>
-<link rel="icon" href="data:,">
-<link rel="stylesheet" href="/ui/projects.css">
-<script src="/ui/projects.js" defer></script>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Motion Review · Projects</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 30 30%22%3E%3Crect width=%2230%22 height=%2230%22 rx=%228%22 fill=%22%23ff9148%22/%3E%3Cpath d=%22M11 8.5 21.5 15 11 21.5Z%22 fill=%22%23151619%22/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="/ui/projects.css">
+  <script src="/ui/projects.js" defer></script>
 </head>
 <body>
-<header><div class="wrap"><strong><svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"><rect width="30" height="30" rx="8" fill="#ff9148"/><path d="M10 8L22 15L10 22Z" fill="#151619"/></svg>Motion Review</strong><button id="devices" hidden>Connect device</button><button id="restart" hidden>Restart server</button><span id="state" role="status">Connecting</span></div></header>
-<dialog>
-<h2>Connect a device</h2>
-<p>Use the same private network as this Mac. The link opens all registered reviews and allows feedback for 12 hours. Keep it private.</p>
-<p id="sharing"></p>
-<div id="invite" hidden><input readonly aria-label="One-time review link" id="link"><button id="copy">Copy link</button>
-<p>This link works once within 10 minutes. If your browser shows a certificate warning, verify this SHA-256 fingerprint before continuing.</p><code></code></div>
-<div class="actions"><button id="create">Create link</button><button id="stop" hidden>Disconnect all</button><button id="close">Close</button></div>
-</dialog>
+<header>
+  <strong class="brand">
+    <svg viewBox="0 0 30 30" aria-hidden="true"><rect width="30" height="30" rx="8" fill="#ff9148"/><path d="M11 8.5 21.5 15 11 21.5Z" fill="#151619"/></svg>
+    Motion Review
+  </strong>
+  <span id="state" role="status">Connecting</span>
+  <button id="restart" class="quiet" hidden>Restart server</button>
+  <button id="devices" hidden>
+    <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="3" width="10" height="18" rx="2.5"/><path d="M11 17.5h2"/></svg>
+    Connect device
+  </button>
+</header>
+
 <main aria-label="Projects">
-<div class="tools wrap">
-<div role="group" aria-label="Filter projects"><button id="all" aria-pressed="true">All projects <span id="total"></span></button><button id="updates" aria-pressed="false">Updated</button></div>
-<label><svg width="17" height="17" viewBox="0 0 20 20" stroke="currentColor" stroke-width="1.8" fill="none"><circle cx="8" cy="8" r="6"/><path d="M13 13L18 18"/></svg><input type="search" id="search" aria-label="Find a project" placeholder="Search projects"></label>
-<select id="order" aria-label="Sort projects"><option value="recent">Recently updated</option><option value="name">Name A–Z</option></select>
-</div>
-<div class="results wrap">
-<div id="grid"></div>
-<section id="empty" hidden><h2></h2><p></p></section>
-</div>
+  <div class="tools">
+    <div class="modes" role="group" aria-label="Filter projects">
+      <button id="all" aria-pressed="true">All projects <span id="total" class="filterCount"></span></button>
+      <button id="updates" aria-pressed="false">Updated <span id="updated" class="filterCount"></span></button>
+    </div>
+    <label class="search">
+      <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5"/><path d="m13 13 4.5 4.5"/></svg>
+      <input type="search" id="search" aria-label="Find a project" placeholder="Search projects">
+    </label>
+    <select id="order" aria-label="Sort projects">
+      <option value="recent">Recently updated</option>
+      <option value="name">Name A–Z</option>
+    </select>
+  </div>
+  <div class="results">
+    <div id="grid"></div>
+    <section id="empty" hidden><h2></h2><p></p></section>
+  </div>
 </main>
+
+<dialog>
+  <h2>Connect a device</h2>
+  <p>Use the same private network as this Mac. The link opens all registered reviews and allows feedback for 12 hours. Keep it private.</p>
+  <p id="sharing"></p>
+  <div id="invite" hidden>
+    <input readonly aria-label="One-time review link" id="link">
+    <button id="copy">Copy link</button>
+    <p>This link works once within 10 minutes. If your browser shows a certificate warning, verify this SHA-256 fingerprint before continuing.</p>
+    <code></code>
+  </div>
+  <div class="actions">
+    <button id="stop" class="quiet" hidden>Disconnect all</button>
+    <button id="close" class="quiet">Close</button>
+    <button id="create">Create link</button>
+  </div>
+</dialog>
+
 <template id="card">
-<a class="project">
-<div class="cover"><span class="placeholder"></span><img alt="" loading="lazy"><span class="badge"></span></div>
-<div class="info"><div class="row"><h2></h2><span class="arrow" aria-hidden="true">↗</span></div>
-<p class="subtitle"></p>
-<div class="row details"><span class="counts"></span><time></time></div></div>
-</a>
+  <a class="project">
+    <div class="cover"><span class="placeholder"></span><img alt="" loading="lazy"><span class="badge"></span></div>
+    <div class="info">
+      <h2></h2>
+      <p class="subtitle"></p>
+      <div class="details"><span class="counts"></span><time></time></div>
+    </div>
+  </a>
 </template>
-</body></html>
+</body>
+</html>

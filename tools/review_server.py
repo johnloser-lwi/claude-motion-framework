@@ -41,6 +41,9 @@ else:
 
 FRAMEWORK = Path(__file__).resolve().parent.parent
 UI_DIR = FRAMEWORK / "review"
+# Names this Mac answers to in the browser. Names ending in .localhost always point back at
+# this computer, so the friendly one needs no setup and cannot be redirected elsewhere.
+LOCAL_HOSTS = ("127.0.0.1", "localhost", "motionreview.localhost")
 VIDEO_EXT = {".mp4", ".mov", ".m4v", ".webm", ".mkv"}
 IMAGE_EXT = {".png", ".jpg", ".jpeg", ".webp", ".gif"}
 SKIP_DIRS = {"node_modules", ".git", ".venv", "__pycache__", ".review_cache", "_ss", ".hyperframes"}
@@ -639,7 +642,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_json(session["cuts"].get(q.get("id", view["current"]), {}))
             if path in ("/", "/timeline", "/library", "/index.html", "/ui/index.html"):
                 return self.send_file(UI_DIR / "timeline.html", "text/html; charset=utf-8")
-            if path in ("/ui/draw.js", "/ui/timeline.js", "/ui/timeline.css"):
+            if path in ("/ui/draw.js", "/ui/timeline.js", "/ui/timeline.css", "/ui/theme.css"):
                 f = (UI_DIR / path[4:]).resolve()
                 if UI_DIR.resolve() not in f.parents or not f.is_file():
                     return self.fail(404, "not found")
@@ -710,7 +713,7 @@ class Handler(BaseHTTPRequestHandler):
         path = unquote(u.path)
         if path == "/api/refresh":
             if self.headers.get("Origin") and self.headers["Origin"] not in (
-                    f"http://{host}:{self.server.server_port}" for host in ("127.0.0.1", "localhost")):
+                    f"http://{host}:{self.server.server_port}" for host in LOCAL_HOSTS):
                 return self.fail(403, "Local review only")
             try:
                 return self.send_json(refresh())

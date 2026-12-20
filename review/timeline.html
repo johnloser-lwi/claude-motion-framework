@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <link rel="icon" href="data:,">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 30 30%22%3E%3Crect width=%2230%22 height=%2230%22 rx=%228%22 fill=%22%23ff9148%22/%3E%3Cpath d=%22M11 8.5 21.5 15 11 21.5Z%22 fill=%22%23151619%22/%3E%3C/svg%3E">
   <title>Timeline review</title>
   <link rel="stylesheet" href="/ui/timeline.css">
   <script src="/ui/draw.js" defer></script>
@@ -14,7 +14,7 @@
 <main>
   <header>
     <div class="projectInfo">
-      <a class="projects" href="/projects" aria-label="All projects">‹ All projects</a><small id="client"></small>
+      <a class="projects" href="/projects" aria-label="All projects"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg><span>All projects</span></a><small id="client"></small>
       <div class="videoName"><div class="filePicker">
           <h1 id="title">Timeline review</h1>
           <select id="version" aria-label="File version"></select>
@@ -22,7 +22,7 @@
     </div>
     <div class="modeActions">
       <button id="latest" hidden>Open latest</button>
-      <button id="more" popovertarget="extras" aria-label="More review actions" hidden>•••</button>
+      <button id="more" popovertarget="extras" aria-label="More review actions" title="More" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg></button>
       <div role="group" aria-label="Review mode" class="modes">
         <button id="timelineMode">Timeline</button>
         <button id="clipMode">Clips</button>
@@ -134,11 +134,12 @@
       </div>
     </section>
     <section class="notes" id="notes" aria-label="Notes">
-      <div class="noteHead"><h2>Notes</h2><span id="count" role="status"></span></div>
-      <div class="control noteFiles">
-          <button id="download" type="button">Download notes</button>
-          <button id="import" type="button" disabled title="Bring in text notes exported by a browser-only review">Import notes</button>
+      <div class="noteHead"><h2>Notes</h2><span id="count" role="status"></span>
+        <div class="control noteFiles">
+          <button id="download" type="button" title="Download notes" aria-label="Download notes"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 19h14"/></svg><span>Download notes</span></button>
+          <button id="import" type="button" disabled title="Import notes exported by a browser-only review" aria-label="Import notes"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4m0 0L7.5 8.5M12 4l4.5 4.5M5 19h14"/></svg><span>Import notes</span></button>
           <input type="file" hidden id="legacy" accept="application/json,.json">
+        </div>
       </div>
       <div id="saved" role="region" aria-label="Saved comments" tabindex="0"></div>
       <form id="feedback" aria-label="New frame comment">

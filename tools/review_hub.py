@@ -31,9 +31,13 @@ PORT = 47321
 FONT_FILES = ("inter.css", "OFL.txt", *(
     f"inter-{script}-wght-normal.woff2" for script in
     ("latin", "latin-ext", "vietnamese", "greek", "greek-ext", "cyrillic", "cyrillic-ext")))
-FILES = (*(f"review/fonts/{name}" for name in FONT_FILES), "review/script-sync.js", "tools/review_devices.py", "review/pair.html", "review/MotionReview.icns", "tools/review_server.py", "tools/review_hub.py", "tools/timeline_review.py",
-         "review/draw.js", "review/timeline.html", "review/timeline.js", "review/timeline.css",
-         "review/projects.html", "review/projects.js", "review/projects.css")
+# The page's styles and scripts. A new one is listed here once: it is then copied into each
+# release and served under /ui/.
+PAGE_FILES = ("theme.css", "projects.css", "projects.js", "timeline.css", "timeline.js", "script-sync.js", "draw.js")
+# Everything a release is built from.
+FILES = (*(f"review/fonts/{name}" for name in FONT_FILES), *(f"review/{name}" for name in PAGE_FILES),
+         "review/projects.html", "review/timeline.html", "review/pair.html", "review/MotionReview.icns",
+         "tools/review_server.py", "tools/review_hub.py", "tools/review_devices.py", "tools/timeline_review.py")
 
 
 def read(name, default=None):
@@ -146,7 +150,7 @@ class Router(engine.Handler):
         host = self.headers.get("Host")
         remote = getattr(self.server, "remote", False)
         allowed = [self.server.origin] if remote else [
-            f"http://{addr}:{self.server.server_port}" for addr in ("127.0.0.1","localhost")]
+            f"http://{addr}:{self.server.server_port}" for addr in engine.LOCAL_HOSTS]
         origin = ("https://" if remote else "http://")+str(host)
         if origin not in allowed or self.headers.get("Origin", origin) != origin:
             return self.fail(403, "Use the server address")
@@ -159,6 +163,8 @@ class Router(engine.Handler):
             # The pairing screen also uses these public, bundled resources.
             if method == "GET" and path.startswith("/ui/fonts/") and path[10:] in FONT_FILES:
                 return self.send_file(engine.UI_DIR / "fonts" / path[10:])
+            if method == "GET" and path == "/ui/theme.css":
+                return self.send_file(engine.UI_DIR / "theme.css")
             devices = self.server.devices
             if remote:
                 if not devices.authorize(self, path, method, engine.UI_DIR):
@@ -202,8 +208,8 @@ class Router(engine.Handler):
                 return self.send_json({"projects": list(registry.summaries())})
             if path in ("/","/projects") and method == "GET":
                 return self.send_file(engine.UI_DIR / "projects.html", "text/html; charset=utf-8")
-            if path in ("/ui/script-sync.js", "/ui/projects.js", "/ui/projects.css", "/ui/draw.js", "/ui/timeline.js", "/ui/timeline.css") and method == "GET":
-                return self.send_file(engine.UI_DIR / path.split("/")[-1])
+            if method == "GET" and path.startswith("/ui/") and path[4:] in PAGE_FILES:
+                return self.send_file(engine.UI_DIR / path[4:])
             if (method == "POST" and path == "/api/projects") or method == "DELETE":
                 if not secrets.compare_digest(self.headers.get("Authorization", ""), "Bearer "+self.server.token):
                     return self.fail(403, "Use the Motion Review launcher to manage projects")
