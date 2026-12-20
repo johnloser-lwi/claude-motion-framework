@@ -26,14 +26,19 @@ button:hover { background:#444 }
 #markers button:not(:hover):not([aria-current=true]), #saved article > button:not(:hover), .stamp:not(:hover) { background:none }
 #markers button[aria-current=true] { background: var(--highlight) }
 button[aria-pressed=true], #save { background: var(--active); color: var(--paper) }
-:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px }
+:focus { outline:none }
+.tabFocus :focus-visible { outline:2px solid var(--accent); outline-offset:-2px }
 .control, nav { gap: 7px; flex-wrap: wrap; font-size: 12px }
 .control a { margin-left:auto }
 nav { margin-bottom: 14px }
+.filterCount, #markers time { color:#9e9e9e; font-variant-numeric:tabular-nums }
+.filterCount { margin-inline-start:3px }
+.scriptTools button:enabled:hover .filterCount, nav button:not([aria-pressed=true]):hover .filterCount, #markers button:not([aria-current=true]):hover time { color:#bababa }
+nav [aria-pressed=true] .filterCount { color:#543017 }
 i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 6px }
 time { font: 13px Inter,system-ui,sans-serif; font-variant-numeric:tabular-nums; white-space: nowrap }
 #markers { overflow: auto; max-height: calc(100vh - 235px); min-height: 14rem }
-#markers button { display: flex; align-items: baseline; width: 100%; gap: 11px; padding: 13px 9px; border: 0; text-align: left; border-radius: 7px; margin-bottom:3px; overflow-wrap: anywhere }
+#markers button { display: flex; align-items: center; width: 100%; gap: 11px; padding: 13px 9px; border: 0; text-align: left; border-radius: 7px; margin-bottom:3px; overflow-wrap: anywhere }
 #saved button { white-space: pre-wrap; overflow-wrap: anywhere; text-align: left }
 form { margin: 15px 0 }
 textarea { resize: vertical; display: block; width: 100%; background: transparent; border: 1px solid var(--line); padding: 10px; font: inherit; color: inherit; margin: 6px 0; border-radius: 5px }
@@ -62,7 +67,7 @@ textarea { resize: vertical; display: block; width: 100%; background: transparen
 }
 .customColor { --swatch:conic-gradient(#ff5948,#ffdb44,#38dc91,#45aaff,#da66ff,#ff5948) }
 .customColor.selected::before, .swatches [aria-pressed=true]::before { outline:2px solid white; outline-offset:2px }
-.customColor:focus-within { outline:2px solid var(--accent) }
+.tabFocus .customColor:focus-within { outline:2px solid var(--accent) }
 #color { position:absolute; inset:0; width:100%; height:100%; opacity:0; cursor:pointer }
 #stage.drawing #ink { pointer-events:auto; cursor:crosshair; touch-action:none }
 [hidden] { display:none!important }
@@ -104,8 +109,8 @@ select, #search { font:inherit; color:var(--ink); background:#303030; border:0; 
 #spec { flex:none; letter-spacing:.04em }
 .filePicker { display:flex; position:relative; min-width:0; align-items:center; gap:10px; min-height:26px }
 .filePicker::after { content:""; width:6px; height:6px; flex:none; margin:0 4px 3px 0; border:solid #aaa; border-width:0 1.5px 1.5px 0; transform:rotate(45deg) }
-.filePicker:hover, .filePicker:focus-within { color:var(--accent) }
-.filePicker:focus-within { outline:2px solid var(--accent); outline-offset:-2px; border-radius:5px }
+.filePicker:hover, .tabFocus .filePicker:focus-within { color:var(--accent) }
+.tabFocus .filePicker:focus-within { outline:2px solid var(--accent); outline-offset:-2px; border-radius:5px }
 #version { position:absolute; inset:0; width:100%; height:100%; opacity:0; cursor:pointer }
 .modeActions { display:flex; align-items:center; justify-self:end; gap:10px }
 .modeActions button { font-size:12px }
@@ -184,7 +189,6 @@ h2 { font-size:17px; margin:0 }
 .noteFiles button { padding:4px 6px }
 #notes { overflow:hidden }
 #saved { flex:1 1 0; min-height:0; scrollbar-width:thin }
-#saved:focus-visible { outline-offset:-2px }
 #saved:empty { display:grid; place-items:center }
 #saved:empty::after { content:"No comments yet"; color:var(--sub); font-size:13px }
 #feedback {
@@ -209,7 +213,7 @@ h2 { font-size:17px; margin:0 }
 #saved a, #uploads button { max-width:100%; overflow-wrap:anywhere }
 #saved, #markers, #transcript { min-height:0; max-height:none; overflow:auto; overscroll-behavior:contain }
 #markers button { gap:7px; padding:11px 5px }
-#markers time { font-size:11px }
+#markers time { margin-inline-end:5px; display:flex; align-items:center; flex:none; font-size:11px }
 #transcript { font-size:15px; line-height:1.8; padding-right:3px }
 .passage { padding:8px }
 .scriptTools { gap:5px }
@@ -422,7 +426,7 @@ input,textarea,button,select { font-family:Inter,system-ui,sans-serif }
   cursor:pointer; color:inherit; text-align:center; text-align-last:center;
   font-size:13px; font-weight:550; font-variant-numeric:tabular-nums
 }
-#speed:hover, #speed:focus-visible { color:var(--accent) }
+#speed:hover, .tabFocus #speed:focus-visible { color:var(--accent) }
 #speed option { background:#222; color:var(--ink) }
 @container(max-width:460px) {
   .barLeft,.barRight { gap:0 }

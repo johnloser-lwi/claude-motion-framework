@@ -152,7 +152,7 @@ const scriptSync=(()=>{
     $("unflag").textContent=attached.length>1?"Unflag "+attached.length+" ranges":"Unflag";
     $("unflag").onclick=()=>unflag(attached,false);
     $("clearFlags").disabled=!flags.length;
-    $("clearFlags").textContent=compact.matches?"Clear "+flags.length:"Clear flags ("+flags.length+")";
+    setButtonCount($("clearFlags"),compact.matches?"Clear":"Clear flags",flags.length);
     $("clearFlags").setAttribute("aria-label","Clear "+flags.length+" removal flags");
     placeMenu();
   }
@@ -286,7 +286,7 @@ const scriptSync=(()=>{
     if(words.length)gap(priorEnd,data.frames/fps);
     box.replaceChildren(fragment);
     for(const [id,label,list] of [["gaps","Pauses",gaps],["repeats","Repeats",repeats]]){
-      $(id).textContent=label+" "+list.length;$(id).disabled=!list.length;
+      setButtonCount($(id),label,list.length);$(id).disabled=!list.length;
     }
     markFlags();
   }

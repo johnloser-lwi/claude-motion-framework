@@ -249,11 +249,22 @@ function prepareRange() {
     $("expand").setAttribute("aria-label",$("expand").title);
   });
 }
+function setButtonCount(b,name,count) {
+  const number=document.createElement("span");
+  number.className="filterCount";
+  number.textContent=count;
+  b.replaceChildren(name+" ",number);
+}
+function filterButton(name,count,action) {
+  const b=button(name,action);
+  setButtonCount(b,name,count);
+  return b;
+}
 function filters() {
   const keys = ["All",...new Set(data.markers.map(m=>m.color))];
   for (const key of keys) {
     const count=data.markers.filter(m=>key==="All"||key===m.color).length;
-    const b=button((groups[key]||key)+" "+count,()=>select(key));
+    const b=filterButton(groups[key]||key,count,()=>select(key));
     if (key!=="All") b.prepend(dot(key));
     b.dataset.key=key;
     document.querySelector("nav").append(b);
@@ -643,7 +654,7 @@ function clipFilters(){
   for(const key of keys){
     const count=catalog.clips.filter(s=>matchesClip(s,key)).length;
     const name=key==="All"||key==="Updated"?key:catalog.groups?.[key]||defaultGroups[key]||key;
-    const b=button(name+" "+count,()=>{
+    const b=filterButton(name,count,()=>{
       clipFilter=key;
       for(const item of nav.children)item.setAttribute("aria-pressed",item===b);
       clipRows();
@@ -932,6 +943,12 @@ async function init() {
   $("import").onclick=()=>{pausePlayback();$("legacy").click()};
   $("legacy").onchange=()=>{importNotes($("legacy").files[0]);$("legacy").value=""};
   $("feedback").onsubmit=save;$("download").onclick=download;
+  // Browsers can turn on :focus-visible for a clicked control after a playback shortcut.
+  const root=document.documentElement;
+  document.addEventListener("pointerdown",()=>root.classList.remove("tabFocus"),true);
+  document.addEventListener("keydown",e=>{
+    if(e.key==="Tab")root.classList.add("tabFocus");
+  },true);
   let holdingK=false;
   document.addEventListener("keyup",e=>{if(e.key.toLowerCase()==="k")holdingK=false});
   window.addEventListener("blur",()=>{holdingK=false});
