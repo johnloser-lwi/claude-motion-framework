@@ -43,7 +43,14 @@ FRAMEWORK = Path(__file__).resolve().parent.parent
 UI_DIR = FRAMEWORK / "review"
 # Names this Mac answers to in the browser. Names ending in .localhost always point back at
 # this computer, so the friendly one needs no setup and cannot be redirected elsewhere.
-LOCAL_HOSTS = ("127.0.0.1", "localhost", "motionreview.localhost")
+LOCAL_NAME = "motionreview.localhost"
+LOCAL_HOSTS = ("127.0.0.1", "localhost", LOCAL_NAME)
+
+
+def local_origins(port):
+    """Addresses a browser on this Mac may use. The last one has no port number: it arrives
+    through the address helper (review_address.py), which listens on this Mac only."""
+    return [*(f"http://{host}:{port}" for host in LOCAL_HOSTS), f"http://{LOCAL_NAME}"]
 VIDEO_EXT = {".mp4", ".mov", ".m4v", ".webm", ".mkv"}
 IMAGE_EXT = {".png", ".jpg", ".jpeg", ".webp", ".gif"}
 SKIP_DIRS = {"node_modules", ".git", ".venv", "__pycache__", ".review_cache", "_ss", ".hyperframes"}
@@ -712,8 +719,7 @@ class Handler(BaseHTTPRequestHandler):
         u = urlparse(self.path)
         path = unquote(u.path)
         if path == "/api/refresh":
-            if self.headers.get("Origin") and self.headers["Origin"] not in (
-                    f"http://{host}:{self.server.server_port}" for host in LOCAL_HOSTS):
+            if self.headers.get("Origin") and self.headers["Origin"] not in local_origins(self.server.server_port):
                 return self.fail(403, "Local review only")
             try:
                 return self.send_json(refresh())

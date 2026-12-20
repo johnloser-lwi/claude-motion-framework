@@ -21,6 +21,7 @@
   --accent-ink: #1b0f06;         /* text on the accent */
   --tint: color-mix(in srgb, var(--accent) 15%, var(--panel));
   --tint-strong: color-mix(in srgb, var(--accent) 26%, var(--panel));
+  --select: #8a532f;             /* selected text: the accent at half strength, solid */
   --danger: #ff9d8f;
   --ok: #62d49c;
   --panel-inset: 16px;           /* text inset inside a panel */

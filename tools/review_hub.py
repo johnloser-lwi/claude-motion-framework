@@ -37,7 +37,9 @@ PAGE_FILES = ("theme.css", "projects.css", "projects.js", "timeline.css", "timel
 # Everything a release is built from.
 FILES = (*(f"review/fonts/{name}" for name in FONT_FILES), *(f"review/{name}" for name in PAGE_FILES),
          "review/projects.html", "review/timeline.html", "review/pair.html", "review/MotionReview.icns",
-         "tools/review_server.py", "tools/review_hub.py", "tools/review_devices.py", "tools/timeline_review.py")
+         "tools/review_server.py", "tools/review_hub.py", "tools/review_devices.py", "tools/timeline_review.py",
+         "tools/review_address.py")
+ADDRESS_AGENT = "local.motionkit.review-address"
 
 
 def read(name, default=None):
@@ -149,8 +151,7 @@ class Router(engine.Handler):
     def route(self, method):
         host = self.headers.get("Host")
         remote = getattr(self.server, "remote", False)
-        allowed = [self.server.origin] if remote else [
-            f"http://{addr}:{self.server.server_port}" for addr in engine.LOCAL_HOSTS]
+        allowed = [self.server.origin] if remote else engine.local_origins(self.server.server_port)
         origin = ("https://" if remote else "http://")+str(host)
         if origin not in allowed or self.headers.get("Origin", origin) != origin:
             return self.fail(403, "Use the server address")
@@ -352,6 +353,38 @@ def install_app():
     print(app)
 
 
+def address_plist():
+    return Path.home() / "Library/LaunchAgents" / (ADDRESS_AGENT + ".plist")
+
+
+def address_ready():
+    """True when http://motionreview.localhost/ (no port number) is set up for this user."""
+    return "MOTION_REVIEW_HOME" not in os.environ and address_plist().exists()
+
+
+def remove_address():
+    subprocess.run(["launchctl", "bootout", f"gui/{os.getuid()}/{ADDRESS_AGENT}"], capture_output=True)
+    for path in (address_plist(), HOME / "review_address.py"):
+        path.unlink(missing_ok=True)
+
+
+def install_address():
+    """A per-user helper, started by macOS on demand, so the address needs no port number.
+    It listens on this Mac only and needs no administrator rights."""
+    script = HOME / "review_address.py"
+    shutil.copyfile(BASE / "tools/review_address.py", script)
+    subprocess.run(["launchctl", "bootout", f"gui/{os.getuid()}/{ADDRESS_AGENT}"], capture_output=True)
+    plist = address_plist()
+    plist.parent.mkdir(exist_ok=True)
+    with plist.open("wb") as f:
+        plistlib.dump(dict(
+            Label=ADDRESS_AGENT, ProgramArguments=[sys.executable, "-B", str(script)],
+            Sockets=dict(Listeners=[dict(SockNodeName=host, SockServiceName="80") for host in ("127.0.0.1", "::1")]),
+            StandardErrorPath=str(HOME / "address.log")), f)
+    subprocess.run(["launchctl", "bootstrap", f"gui/{os.getuid()}", str(plist)], check=True)
+    print(f"http://{engine.LOCAL_NAME}/")
+
+
 def ensure(port):
     HOME.mkdir(mode=0o700, parents=True, exist_ok=True)
     with (HOME / "launch.lock").open("a") as lock:
@@ -396,6 +429,9 @@ def launch():
     parser.add_argument("--open", action="store_true", help="Open the project in the default browser")
     action = parser.add_mutually_exclusive_group()
     action.add_argument("--install-app", action="store_true", help="Install Motion Review in ~/Applications")
+    action.add_argument("--install-address", action="store_true",
+                        help="Open Motion Review at http://motionreview.localhost/ with no port number")
+    action.add_argument("--remove-address", action="store_true", help="Undo --install-address")
     action.add_argument("--dashboard", action="store_true")
     action.add_argument("--publish", action="store_true")
     action.add_argument("--list", action="store_true")
@@ -403,7 +439,12 @@ def launch():
     args = parser.parse_args()
     try:
         runtime = ensure(args.port)
-        base = f"http://127.0.0.1:{runtime['port']}"
+        base = f"http://{engine.LOCAL_NAME}" if address_ready() else f"http://127.0.0.1:{runtime['port']}"
+        if args.install_address or args.remove_address:
+            if "MOTION_REVIEW_HOME" in os.environ:
+                raise ValueError("Set up the address using the default per-user folder")
+            install_address() if args.install_address else remove_address()
+            return
         if args.install_app:
             if "MOTION_REVIEW_HOME" in os.environ:
                 raise ValueError("Install the app using the default per-user folder")
@@ -435,7 +476,7 @@ def launch():
         print(url)
         if args.open or args.dashboard:
             subprocess.run(["open", url], check=True)
-    except (ValueError, OSError, http.client.HTTPException) as exc:
+    except (ValueError, OSError, http.client.HTTPException, subprocess.CalledProcessError) as exc:
         parser.error(str(exc))
 
 

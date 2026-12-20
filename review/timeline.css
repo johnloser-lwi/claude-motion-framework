@@ -149,8 +149,8 @@ nav { margin-bottom: 12px }
 /* Words. A highlighted run reaches across the space after each word (--space), so a marker's
    coverage, a selection or a flag reads as one band and not as separate boxes. The band colours
    are solid, so the small overlap between neighbours never shows as a seam. */
-#transcript { --space: .27em }
-.word { cursor: pointer; padding: 3px 0; border-radius: 3px; user-select: text }
+#transcript { --space: .27em; cursor: text }
+.word { cursor: text; padding: 3px 0; border-radius: 3px; user-select: text }
 .word:hover { background: var(--control-hover) }
 .word:is(.covered, .picked, .flagged) { padding-right: var(--space); margin-right: calc(-1 * var(--space)); border-radius: 0 }
 .word.covered {
@@ -159,7 +159,11 @@ nav { margin-bottom: 12px }
 }
 .word.repeat { text-decoration: underline dotted #ffc37e 2px; text-underline-offset: 4px }
 #transcript .flagged { background: #4a2a2c; box-shadow: none; color: #ffcdc9; text-decoration: line-through var(--danger) 2px }
-#transcript .word.picked { background: color-mix(in srgb, var(--accent) 34%, var(--panel)); box-shadow: none }
+#transcript .word.picked { background: var(--select); box-shadow: none; color: #fff }
+/* Dragging across words paints the same band as the finished selection, so it never looks like
+   an accident. Written out because ::selection cannot read a variable in every browser:
+   keep it equal to --select. */
+#transcript ::selection { background: #8a532f; color: #fff }
 .word.spoken, .gap.spoken { background: var(--accent); box-shadow: none; color: var(--accent-ink) }
 #transcript .word.spoken { padding: 3px; margin: 0 -3px; border-radius: 4px }
 #transcript .flagged.spoken { outline: 1px solid var(--accent) }
@@ -245,13 +249,13 @@ video { display: block; width: 100%; aspect-ratio: 16/9; background: #000; curso
 #regionBar #play { color: #fff }
 #regionBar button[aria-pressed=true] { color: var(--accent) }
 
-#rail { position: relative; grid-column: 1/-1; display: flex; align-items: center; height: 22px; margin-bottom: 4px }
-#scrub {   /* white while playing the whole cut, orange inside a marker region */
+#rail { grid-column: 1/-1; display: flex; align-items: center; gap: 10px; height: 22px; margin-bottom: 4px }
+.track { position: relative; flex: 1; min-width: 0; display: flex; align-items: center; height: 100% }
+#scrub {   /* a thin white line for the whole cut */
   --played: #fff;
   appearance: none; width: 100%; height: 22px; margin: 0; border: 0; cursor: ew-resize; touch-action: none;
   background: linear-gradient(to right, var(--played) var(--progress, 0%), #3a3a40 var(--progress, 0%)) center / 100% 4px no-repeat;
 }
-#regionBar:has(#region[aria-pressed=true]) #scrub { --played: var(--accent) }
 #scrub::-webkit-slider-thumb { appearance: none; width: 12px; height: 12px; border-radius: 50%; background: var(--played); box-shadow: 0 0 0 3px #0006 }
 #scrub::-moz-range-thumb { width: 12px; height: 12px; border: 0; border-radius: 50%; background: var(--played) }
 #pins { position: absolute; inset: 0 6px; pointer-events: none }   /* open notes along the scrubber */
@@ -259,6 +263,28 @@ video { display: block; width: 100%; aspect-ratio: 16/9; background: #000; curso
   position: absolute; top: 0; width: 5px; height: 5px; border-radius: 50%; transform: translateX(-50%);
   background: color-mix(in srgb, var(--accent) 45%, #fff);
 }
+
+/* Marker region: the scrubber turns into a thick orange bar between two brackets, with the
+   marker's name beside it and an upright playhead, so it never reads as the whole cut. */
+#regionTag {
+  flex: none; display: inline-flex; align-items: center; gap: 6px; max-width: 40%; height: 22px; padding: 0 9px;
+  border-radius: var(--r-sm); background: var(--tint); color: var(--ink); font-size: 12px; font-weight: 550; white-space: nowrap;
+}
+#regionTag b { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-weight: inherit }
+#regionTag time { color: var(--accent); font-size: 11px }
+.regionMode .track { margin-inline: 7px }
+.regionMode .track::before, .regionMode .track::after {   /* the brackets */
+  content: ""; position: absolute; top: 1px; bottom: 1px; width: 6px; border: 2px solid var(--accent); pointer-events: none;
+}
+.regionMode .track::before { left: -7px; border-right: 0; border-radius: 3px 0 0 3px }
+.regionMode .track::after { right: -7px; border-left: 0; border-radius: 0 3px 3px 0 }
+.regionMode #scrub {
+  --played: #fff;
+  background: linear-gradient(to right, var(--accent) var(--progress, 0%), color-mix(in srgb, var(--accent) 26%, #000) var(--progress, 0%)) center / 100% 8px no-repeat;
+}
+.regionMode #scrub::-webkit-slider-thumb { width: 4px; height: 20px; border-radius: 2px; box-shadow: 0 0 0 2px #0009 }
+.regionMode #scrub::-moz-range-thumb { width: 4px; height: 20px; border-radius: 2px }
+.regionMode #pins { inset-inline: 2px }
 
 #speed {
   appearance: none; flex: none; width: 44px; height: 32px; padding: 0; border: 0; background: transparent;
@@ -524,6 +550,8 @@ video { display: block; width: 100%; aspect-ratio: 16/9; background: #000; curso
   .barLeft, .barRight { gap: 0 }
   #clock { justify-self: center; padding: 0; font-size: 11px }
   #speed { width: 39px; font-size: 12px }
+  #regionTag { max-width: 36% }
+  #regionTag time { display: none }
 
   /* With the keyboard up, keep only the picture and the field being typed in. */
   main.keyboard #player:not(:fullscreen) .screen { height: clamp(70px, 22dvh, 104px); min-height: 0 }

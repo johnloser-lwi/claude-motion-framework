@@ -146,12 +146,26 @@ function setRegion(m, keepPreference = false) {
   $("full").setAttribute("aria-pressed", !region);
   $("region").setAttribute("aria-pressed", !!region);
   $("regionBar").classList.toggle("stillMode", !!data.image);
+  $("regionBar").classList.toggle("regionMode", !!region);
+  showRegionTag();
   $("scope").hidden = !!data.clip;
   const range = playbackRange();
   rail.max = range.duration - 1;
   rail.disabled = range.duration === 1;
   rail.setAttribute("aria-label", region ? "Frame in marker" : data.clip ? "Frame in clip" : "Frame in entire cut");
   showPins();
+}
+// Names the marker being played, beside the bracketed scrubber.
+function showRegionTag() {
+  const tag = $("regionTag");
+  tag.hidden = !region;
+  if (!region) return;
+  const name = document.createElement("b"),
+    length = document.createElement("time");
+  name.textContent = region.name;
+  length.textContent = elapsed(region.duration);
+  tag.title = "Playing only this marker";
+  tag.replaceChildren(dot(region.color), name, length);
 }
 function showPins() {
   $("pins").replaceChildren();

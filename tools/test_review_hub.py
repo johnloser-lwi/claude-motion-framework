@@ -169,6 +169,74 @@ class HubTests(unittest.TestCase):
             self.assertTrue((b/"same.review.json").exists())
             self.assertEqual(len(json.loads(self.run_cli("--list"))["projects"]),1)
 
+    def test_local_names(self):
+        root = self.base / "names"
+        root.mkdir()
+        (root / "image.png").touch()
+        self.run_cli("--root", str(root), "--port", "0")
+        port = self.runtime()["port"]
+        def status(host):
+            try:
+                with urlopen(Request("http://127.0.0.1:%s/api/health" % port, headers={"Host": host}), timeout=10) as r:
+                    return r.status
+            except HTTPError as exc:
+                exc.close()
+                return exc.code
+        for host in ("127.0.0.1:%s" % port, "motionreview.localhost:%s" % port, "motionreview.localhost"):
+            self.assertEqual(status(host), 200, host)
+        for host in ("example.com", "example.com:%s" % port, "motionreview.localhost.example.com"):
+            self.assertEqual(status(host), 403, host)
+
+
+class AddressHelperTests(unittest.TestCase):
+    """The helper behind http://motionreview.localhost/, on ordinary sockets instead of launchd's."""
+
+    def fetch(self, port):
+        try:
+            with urlopen("http://127.0.0.1:%s/hello" % port, timeout=10) as r:
+                return r.status, r.read()
+        except HTTPError as exc:
+            with exc:
+                return exc.code, exc.read()
+
+    def test_forwards_to_the_running_server(self):
+        import asyncio
+        import http.server
+        import threading
+        sys.path.insert(0, str(SCRIPT.parent))
+        import review_address as helper
+
+        class Hello(http.server.BaseHTTPRequestHandler):
+            def do_GET(self):
+                body = ("served " + self.path).encode()
+                self.send_response(200)
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+            def log_message(self, *args):
+                pass
+
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        helper.HOME = Path(tmp.name)
+        upstream = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Hello)
+        threading.Thread(target=upstream.serve_forever, daemon=True).start()
+        loop = asyncio.new_event_loop()
+        front = loop.run_until_complete(asyncio.start_server(helper.forward, "127.0.0.1", 0))
+        threading.Thread(target=loop.run_forever, daemon=True).start()
+        self.addCleanup(loop.call_soon_threadsafe, loop.stop)
+        port = front.sockets[0].getsockname()[1]
+
+        (helper.HOME / "runtime.json").write_text(json.dumps({"port": upstream.server_port}))
+        self.assertEqual(self.fetch(port), (200, b"served /hello"))
+        upstream.shutdown()
+        upstream.server_close()
+        status, page = self.fetch(port)
+        self.assertEqual(status, 503)
+        self.assertIn(b"Motion Review is not running", page)
+        (helper.HOME / "runtime.json").unlink()
+        self.assertEqual(self.fetch(port)[0], 503)
+
 
 if __name__ == "__main__":
     unittest.main()
