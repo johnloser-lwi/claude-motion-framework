@@ -124,5 +124,7 @@ dialog code { overflow-wrap: anywhere; color: var(--faint); font: 11px/1.6 ui-mo
 @media (max-width: 580px) {
   header { flex-wrap: wrap }
   header button { flex: 1; justify-content: center; order: 1 }
+  header #me { flex: none; order: 0 }
+  #state { margin-right: auto }
   dialog { padding: 16px }
 }

@@ -152,6 +152,8 @@ Use the same charcoal interface, orange highlights and bundled Inter typeface fo
 
 On desktop, keep Markers and Script Sync to the left of the player and Notes on the right. Tablets use one tabbed panel on the right. Portrait phones put the tabs below the video. Swipe up to shrink the video and pull down at the top to expand it. Keep private editorial instructions out of visible marker descriptions unless the editor wants them there.
 
+Each person sets their own name with the button at the top right of the player or the projects page (`review/profile.js`). The browser keeps it, so every device signs its comments, replies and flags as its own reviewer. Without a name they are signed “Reviewer”.
+
 ## Run and verify
 
 - Verify first, middle and last jumps, frame stepping, timecode, audio, marker colors and a loop against Resolve. Check every timestamp for a changed edit. Test saving on a disposable cut before handing the real cut to the editor. Keep the media and comments out of the shared template.

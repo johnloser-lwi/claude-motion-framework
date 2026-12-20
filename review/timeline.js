@@ -603,7 +603,7 @@ async function changeNote(c, update) {
     const response = await api("/api/update", {
       id: data.id,
       cid: c.id,
-      author: localStorage.getItem("review.name") || "Reviewer",
+      author: profile.name(),
       ...update,
     });
     if (data.id === id) renderNotes(response.review);
@@ -681,13 +681,7 @@ function commentHeader(c, number) {
   const author = c.author || "Reviewer";
   const avatar = document.createElement("b"),
     name = document.createElement("strong");
-  avatar.textContent = author
-    .trim()
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((s) => Array.from(s)[0])
-    .join("")
-    .toUpperCase();
+  profile.paint(avatar, author);
   avatar.setAttribute("aria-hidden", "true");
   name.textContent = author;
   name.title = author;
@@ -847,7 +841,7 @@ async function save(e) {
       text,
       frame: f,
       time: f / fps,
-      author: localStorage.getItem("review.name") || "Reviewer",
+      author: profile.name(),
       drawing: pending,
     };
     if (draftQuote) comment.frame_end = draftQuote.to;
@@ -892,7 +886,7 @@ async function importNotes(file) {
         !note.trim()
       )
         throw Error("Check the original note text, frames and starting timecode before importing.");
-      return { frame, text: note.trim(), time: frame / fps, author: localStorage.getItem("review.name") || "Reviewer" };
+      return { frame, text: note.trim(), time: frame / fps, author: profile.name() };
     });
     const media = await api("/api/media?id=" + encodeURIComponent(data.id));
     let review = media.review,
@@ -1560,6 +1554,7 @@ function bindWindow() {
   });
 }
 async function init() {
+  profile.mount(document.querySelector(".modeActions"));
   prepareDrawing();
   prepareRange();
   scriptSync.init();

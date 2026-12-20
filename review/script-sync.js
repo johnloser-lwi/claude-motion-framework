@@ -242,7 +242,7 @@ const scriptSync = (() => {
         text,
         frame: from,
         frame_end: to,
-        author: localStorage.getItem("review.name") || "Reviewer",
+        author: profile.name(),
         script_range: [tokens[0].index, tokens.at(-1).index],
       },
       "Flagged for removal.",

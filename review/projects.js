@@ -106,6 +106,7 @@ $("updates").onclick = () => showUpdatedOnly(true);
 $("search").oninput = render;
 $("order").onchange = render;
 window.addEventListener("focus", refresh);
+profile.mount(document.querySelector("header"));
 refresh();
 setInterval(refresh, REFRESH_MS);
 

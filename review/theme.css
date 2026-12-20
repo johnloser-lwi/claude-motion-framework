@@ -68,5 +68,31 @@ select { font: inherit; color: var(--ink); background: var(--control); border: 0
 }
 
 /* Count next to a label, as in "All 4". */
+/* The reviewer's own name, top right of every page (profile.js). */
+#me { display: flex; align-items: center; gap: 7px; max-width: 190px; height: 30px; padding: 0 10px 0 4px; font-size: 12px; font-weight: 550 }
+#me b, #me svg { flex: none; width: 22px; height: 22px; border-radius: 50% }
+#me b { display: grid; place-items: center; background: var(--avatar, var(--selected)); color: #fff; font-size: 10px; font-weight: 600 }
+#me svg { padding: 3px; fill: none; stroke: currentColor; stroke-width: var(--icon); stroke-linecap: round }
+#me span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+#me.unset { background: var(--tint); color: var(--accent) }
+#me.unset:hover:enabled { background: var(--tint-strong) }
+#profile {
+  position: fixed; inset: auto; width: min(280px, calc(100vw - 16px)); margin: 0; padding: 14px; border: 0;
+  border-radius: 10px; background: var(--raised); color: var(--ink); box-shadow: var(--pop);
+}
+#profile label { display: block; margin-bottom: 8px; font-size: 12px; font-weight: 600 }
+#profile div { display: flex; gap: 8px }
+#profile input {
+  flex: 1; min-width: 0; height: 34px; padding: 0 10px; border: 1px solid var(--line); border-radius: var(--r-sm);
+  background: var(--well); color: inherit; font: inherit; font-size: 16px;   /* 16px keeps iOS from zooming in */
+}
+#profile input:focus { outline: 0; border-color: var(--accent) }
+#profile button { height: 34px; padding: 0 14px; background: var(--accent); color: var(--accent-ink); font-weight: 600 }
+#profile small { display: block; margin-top: 10px; color: var(--sub); font-size: 11px; line-height: 1.45 }
+@media (max-width: 767.98px) {   /* phones: the avatar alone */
+  #me { padding: 0 4px }
+  #me span { display: none }
+}
+
 .filterCount { color: var(--faint); font-variant-numeric: tabular-nums }
 [aria-pressed=true] > .filterCount { color: var(--sub) }

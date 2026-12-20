@@ -649,7 +649,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_json(session["cuts"].get(q.get("id", view["current"]), {}))
             if path in ("/", "/timeline", "/library", "/index.html", "/ui/index.html"):
                 return self.send_file(UI_DIR / "timeline.html", "text/html; charset=utf-8")
-            if path in ("/ui/draw.js", "/ui/timeline.js", "/ui/timeline.css", "/ui/theme.css"):
+            if path in ("/ui/draw.js", "/ui/profile.js", "/ui/timeline.js", "/ui/timeline.css", "/ui/theme.css"):
                 f = (UI_DIR / path[4:]).resolve()
                 if UI_DIR.resolve() not in f.parents or not f.is_file():
                     return self.fail(404, "not found")

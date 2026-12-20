@@ -351,7 +351,7 @@ video { display: block; width: 100%; aspect-ratio: 16/9; background: #000; curso
 .commentMeta { display: flex; align-items: center; gap: 8px; font-size: 13px }
 .commentMeta b {   /* initials */
   flex: none; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%;
-  background: var(--selected); font-size: 10px; font-weight: 600;
+  background: var(--avatar, var(--selected)); font-size: 10px; font-weight: 600;
 }
 .commentMeta strong { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600 }
 .commentMeta time { color: var(--faint); font-size: 12px }
@@ -507,7 +507,7 @@ video { display: block; width: 100%; aspect-ratio: 16/9; background: #000; curso
   :root { --panel-inset: clamp(12px, 4vw, 16px) }
   main { padding: 0 }
   header {
-    grid-template-columns: 68px minmax(0, 1fr) auto; gap: 5px; min-height: 0;
+    grid-template-columns: 68px minmax(0, 1fr) auto auto; gap: 5px; min-height: 0;
     padding: 5px var(--panel-inset); margin-bottom: 2px; border-radius: 0 0 var(--r-lg) var(--r-lg);
   }
   .projectInfo, .modeActions { display: contents }
@@ -523,6 +523,7 @@ video { display: block; width: 100%; aspect-ratio: 16/9; background: #000; curso
   header .modes { grid-column: 3; grid-row: 1; justify-self: end }
   header .modes button { padding-inline: 8px; font-size: 11px }
   #extras { left: 10px; right: auto }
+  header #me { grid-column: 4; grid-row: 1 }
 
   .layout { grid-template-columns: minmax(0, 1fr); gap: 0 }
   aside { padding-block: 8px 10px; border-radius: var(--r-lg) var(--r-lg) 0 0 }

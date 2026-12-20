@@ -33,7 +33,8 @@ FONT_FILES = ("inter.css", "OFL.txt", *(
     ("latin", "latin-ext", "vietnamese", "greek", "greek-ext", "cyrillic", "cyrillic-ext")))
 # The page's styles and scripts. A new one is listed here once: it is then copied into each
 # release and served under /ui/.
-PAGE_FILES = ("theme.css", "projects.css", "projects.js", "timeline.css", "timeline.js", "script-sync.js", "draw.js")
+PAGE_FILES = ("theme.css", "projects.css", "projects.js", "timeline.css", "timeline.js", "script-sync.js", "draw.js",
+              "profile.js")
 # Everything a release is built from.
 FILES = (*(f"review/fonts/{name}" for name in FONT_FILES), *(f"review/{name}" for name in PAGE_FILES),
          "review/projects.html", "review/timeline.html", "review/pair.html", "review/MotionReview.icns",
