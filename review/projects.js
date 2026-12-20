@@ -39,7 +39,7 @@ function render(){
   }
 }
 async function refresh(){
-  if(pending)return;
+  if(pending||$("restart").disabled)return;
   pending=true;
   try{
     const response=await fetch("/api/projects");
@@ -62,7 +62,34 @@ window.addEventListener("focus",refresh);
 refresh();setInterval(refresh,4000);
 if(location.protocol==="http:"){
   const dialog=document.querySelector("dialog");
-  $("devices").hidden=false;
+  $("devices").hidden=$("restart").hidden=false;
+  $("restart").onclick=async()=>{
+    const button=$("restart");
+    button.disabled=$("devices").disabled=true;
+    try{
+      const health=async()=> (await fetch("/api/health",{cache:"no-store",signal:AbortSignal.timeout(2000)})).json();
+      const before=await health(), sharing=await (await fetch("/api/devices")).json();
+      const warning=sharing.active?" Sharing will turn off. "+plural(sharing.paired,"paired device")+" will need a new link.":"";
+      if(!confirm("Restart Motion Review? Save drafts first. Projects and saved comments will stay in place."+warning))return;
+      button.textContent="Restarting…";
+      $("state").textContent="Reconnecting";
+      const res=await fetch("/api/restart",{method:"POST",headers:{"Content-Type":"application/json","X-Motion-Review":"dashboard"},
+        body:JSON.stringify({instance:before.instance,sharing})});
+      const status=await res.json();
+      if(!res.ok)throw Error(status.error);
+      for(let i=0;i<40;i++){
+        await new Promise(resolve=>setTimeout(resolve,400));
+        try{
+          const after=await health();
+          if(after.service===before.service&&after.instance!==before.instance&&after.build===status.build){
+            location.reload();return;
+          }
+        }catch{/* The local listener is restarting. */}
+      }
+      throw Error("Could not reconnect. Open Motion Review from Spotlight.");
+    }catch(err){alert(err.message)}
+    finally{button.textContent="Restart server";button.disabled=$("devices").disabled=false;refresh()}
+  };
   async function device(action=""){
     try{
       const res=await fetch("/api/devices"+action,action?{method:"POST",headers:{"X-Motion-Review":"dashboard"}}:{});

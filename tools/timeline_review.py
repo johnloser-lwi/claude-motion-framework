@@ -98,6 +98,33 @@ def load(config, roots, style, probe):
     return manifest, {}
 
 
+def script_for(movie, info):
+    """Use only word timings for this exact published version. All ends are exclusive."""
+    paths = [movie.with_suffix(".words.json"), movie.with_suffix("") / "words.json"]
+    path = next((p for p in paths if p.is_file()), None)
+    if not path:
+        return {"words": []}
+    if path.resolve() != path:
+        raise ValueError("Use a local transcript beside the render")
+    data = json.loads(path.read_text(encoding="utf-8-sig"))
+    fps = float(rate_of(info))
+    frames = info["frames"]
+    if data.get("video") and Path(data["video"]).name != movie.name:
+        raise ValueError("Transcript belongs to another render")
+    if "duration" in data and abs(float(data["duration"])-frames/fps) > max(.15,2/fps):
+        raise ValueError("Transcript length differs from this version")
+    words = []
+    for i, row in enumerate(data["words"], 1):
+        text = row.get("w", row.get("word", ""))
+        start, end = float(row["start"]), float(row["end"])
+        if (not isinstance(text, str) or not text.strip() or not 0 <= start <= end <= frames/fps+.15
+                or start >= frames/fps or (words and start < words[-1]["start"])):
+            raise ValueError(f"Check word {i} and its time range")
+        words.append(dict(w=text.strip(), start=start, end=min(end, frames/fps),
+                          paragraph=bool(row.get("paragraph"))))
+    return dict(words=words)
+
+
 def context(manifest, frame):
     if type(frame) is not int or not 0 <= frame < manifest["frames"]:
         raise ValueError("Invalid timeline frame")

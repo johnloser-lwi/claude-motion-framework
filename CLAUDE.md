@@ -56,6 +56,7 @@ The user's phrases (from README.md) map to:
   Tell them it is ready in project > renders, in plain words.
 - "Make the animation for the yellow marker at <timecode>" -> read the marker, length and words from Resolve.
 - "Put it on the timeline." -> HYPERFRAMES_TECHNICAL.md section 7.
+- For transcript navigation, [prepare Script Sync](docs/TIMELINE_REVIEW.md#script-sync) from the exact cut. Check `GET api/script-flags?id=<encoded media id>` from the project URL on every revision and before editing. Use the reviewed version’s latest flags separately from comments. An empty list withdraws earlier flags. Wait for editing approval.
 - Follow [Motion Review](docs/TIMELINE_REVIEW.md) for every cut, region, clip and still.
   Run `python3 tools/review_server.py --open` from the client kit. Keep all media and notes local to it.
   Publish new round names with `python3 tools/review_server.py --publish` and verify the returned IDs.

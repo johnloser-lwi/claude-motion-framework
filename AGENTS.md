@@ -3,6 +3,7 @@
 Read [CLAUDE.md](CLAUDE.md) for the shared project rules. Read [animation fundamentals](docs/ANIMATION_FUNDAMENTALS.md)
 explicitly when your host does not expand file imports.
 
+For transcript navigation, [prepare Script Sync](docs/TIMELINE_REVIEW.md#script-sync) from the exact cut. Check `GET api/script-flags?id=<encoded media id>` from the project URL on every revision and before editing. Use the reviewed version’s latest flags separately from comments. An empty list withdraws earlier flags. Wait for editing approval.
 For every review, run `python3 tools/review_server.py --open` in the current kit.
 Keep exports local. Use `python3 tools/review_server.py --publish` once per finished batch,
 with the same review folders. Follow the [review guide](docs/TIMELINE_REVIEW.md).

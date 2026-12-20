@@ -491,6 +491,60 @@ def refresh():
         return view
 
 
+def flag_path(movie):
+    return movie.with_name(movie.name + ".script-sync.json")
+
+
+def script_flags(movie):
+    path = flag_path(movie)
+    if path.exists():
+        state = json.loads(path.read_text())
+        if (state.get("file") != movie.name or type(state.get("revision")) is not int
+                or not isinstance(state.get("flags"), list)):
+            raise ValueError("Invalid Script Sync file")
+        return state
+    # Seed only explicitly tagged legacy selections. Never rewrite a feedback thread.
+    flags = []
+    prefix = "Remove suggestion: "
+    for c in load_review(movie).get("comments", []):
+        if (c.get("script_range") and not c.get("resolved") and c.get("frame_end") is not None
+                and c.get("text", "").startswith(prefix)):
+            flag = {k: c.get(k) for k in ("id", "frame", "frame_end", "script_range", "author", "created")}
+            flags.append(dict(flag, text=c["text"][len(prefix):]))
+    return dict(file=movie.name, revision=int(bool(flags)), flags=flags)
+
+
+def edit_flags(movie, state, data):
+    flags = state["flags"]
+    if data.get("action") == "add":
+        selection = data.get("script_range")
+        start, end, text = data.get("frame"), data.get("frame_end"), data.get("text")
+        if (not isinstance(selection, list) or len(selection) != 2
+                or not all(type(i) is int for i in selection) or not 0 <= selection[0] <= selection[1]
+                or type(start) is not int or type(end) is not int
+                or not 0 <= start <= end < probe(movie).get("frames", 0)
+                or not isinstance(text, str) or not text.strip()):
+            raise ValueError("Invalid Script Sync range")
+        flags.append(dict(id=uuid.uuid4().hex, text=text, frame=start, frame_end=end,
+                          script_range=selection, created=now(), author=str(data.get("author") or "Reviewer")[:60]))
+    elif data.get("action") == "remove":
+        ids = data.get("ids")
+        if (not isinstance(ids, list) or not ids or not all(isinstance(i, str) for i in ids)
+                or not set(ids) <= {f["id"] for f in flags}):
+            raise ValueError("Unknown Script Sync flag")
+        remove = set(ids)
+        state["flags"] = [f for f in flags if f["id"] not in remove]
+    else:
+        raise ValueError("Unknown Script Sync action")
+    state["revision"] += 1
+    state["updated"] = now()
+    path = flag_path(movie)
+    tmp = path.with_suffix(".json.tmp")
+    tmp.write_text(json.dumps(state, indent=2, ensure_ascii=False))
+    os.replace(tmp, path)
+    return state
+
+
 # ---------------------------------------------------------------- HTTP
 class Handler(BaseHTTPRequestHandler):
     server_version = "ReviewPage/1"
@@ -590,6 +644,21 @@ class Handler(BaseHTTPRequestHandler):
                 if UI_DIR.resolve() not in f.parents or not f.is_file():
                     return self.fail(404, "not found")
                 return self.send_file(f)
+            if path == "/api/script-flags":
+                _, movie, _ = self.published(q.get("id", ""))
+                try:
+                    state = script_flags(movie)
+                except (OSError, ValueError, AttributeError):
+                    return self.fail(400, "Check this version’s Script Sync file.")
+                if q.get("revision") == str(state["revision"]):
+                    return self.send_json({"revision": state["revision"]})
+                return self.send_json(state)
+            if path == "/api/script":
+                _, movie, _ = self.published(q.get("id", ""))
+                try:
+                    return self.send_json(timeline_review.script_for(movie, probe(movie)))
+                except (ValueError, TypeError, KeyError, AttributeError, OSError, ZeroDivisionError) as exc:
+                    return self.fail(400, f"Check this version’s timed transcript. {exc}")
             if path == "/api/media":
                 root, p, rel = self.published(q.get("id", ""))
                 info = probe(p)
@@ -657,10 +726,20 @@ class Handler(BaseHTTPRequestHandler):
         except (ValueError, json.JSONDecodeError) as e:
             return self.fail(400, str(e))
         with LOCK:
+            if path == "/api/script-flags":
+                try:
+                    state = script_flags(p)
+                    if data.get("revision") != state["revision"]:
+                        return self.fail(409, "Script Sync changed. Check the latest flags and try again.")
+                    return self.send_json(edit_flags(p, state, data))
+                except (OSError, ValueError, AttributeError) as exc:
+                    return self.fail(400, str(exc))
             rev = load_review(p)
             cs = rev.setdefault("comments", [])
             if path == "/api/comment":
                 c = data.get("comment") or {}
+                if "script_range" in c:
+                    return self.fail(409, "Reload the page to use separate Script Sync flags.")
                 cid = uuid.uuid4().hex[:8]
                 c = {
                     "id": cid,
@@ -679,6 +758,10 @@ class Handler(BaseHTTPRequestHandler):
                         c["timeline"] = timeline_review.context(cut, c["frame"])
                     except ValueError as err:
                         return self.fail(400, str(err))
+                if c["frame_end"] is not None:
+                    if (type(c["frame"]) is not int or type(c["frame_end"]) is not int or
+                            not 0 <= c["frame"] <= c["frame_end"] < probe(p).get("frames", 0)):
+                        return self.fail(400, "Invalid note range")
                 snap = data.get("snapshot")
                 if snap and snap.startswith("data:image/png;base64,"):
                     import base64
@@ -707,16 +790,32 @@ class Handler(BaseHTTPRequestHandler):
                 c = next((c for c in cs if c["id"] == data.get("cid")), None)
                 if not c:
                     return self.fail(404, "no such comment")
-                cs.remove(c)
-                gone = [c["snapshot"]] if c.get("snapshot") else []
-                gone += [a["file"] for a in c.get("attachments", []) if a.get("file")]
-                for rel in gone:
-                    f = Path(os.path.normpath(p.parent / rel))
-                    if snap_dir(p) in f.parents:
-                        try:
-                            f.unlink()
-                        except OSError:
-                            pass
+                if data.get("expected") != c:
+                    return self.fail(409, "This thread changed. Refresh your notes before deleting.")
+                if "replyIndex" in data:
+                    index = data["replyIndex"]
+                    if type(index) is not int or not 0 <= index < len(c.get("replies", [])):
+                        return self.fail(400, "Invalid reply")
+                    c["replies"].pop(index)
+                else:
+                    cs.remove(c)
+                    def assets(note):
+                        links = {a["file"] for a in note.get("attachments", []) if a.get("file")}
+                        if note.get("snapshot"):
+                            links.add(note["snapshot"])
+                        return links
+                    removed = assets(c)
+                    for remaining in cs:
+                        removed.difference_update(assets(remaining))
+                    save_review(p, rev)
+                    for rel in removed:
+                        f = p.parent / rel
+                        if f.parent in (snap_dir(p), files_dir(p)) and f.resolve() == f:
+                            try:
+                                f.unlink(missing_ok=True)
+                            except OSError:
+                                pass
+                    return self.send_json({"ok": True, "review": rev})
             elif path == "/api/status":
                 st = data.get("status")
                 if st not in STATUSES:

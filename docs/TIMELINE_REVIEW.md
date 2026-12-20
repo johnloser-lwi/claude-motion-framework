@@ -19,6 +19,10 @@ The registry in `projects.json` stores project IDs and folder mappings. `setting
 
 ## Another device
 
+To restart manually, open Motion Review from Spotlight and choose **Restart server** on the Mac dashboard.
+Save drafts first. The dashboard reconnects after the installed release loads. Reload existing player tabs for new controls.
+Sharing turns off during restart. Create fresh pairing links as needed. Routine render updates only require publishing.
+
 On the Mac dashboard choose **Connect device → Create link**. Copy the one-time link privately to your device on the same trusted network. It opens all registered projects and permits feedback, including access to notes and attachments. Keep the Mac awake. Check the certificate fingerprint shown on the Mac against the other browser before accepting a local certificate warning. If you cannot verify it, stop. Links expire in ten minutes, paired sessions after twelve hours. **Disconnect all** revokes access and closes the network listener. Sharing starts off after each server launch. Registration, publication and sharing controls remain on the Mac.
 
 ## Publish the round
@@ -44,10 +48,67 @@ curl -fsS -X POST "${project}api/refresh"
 
 - The refresh rereads the configured roots and validates cut manifests. It returns the new catalog. A failed refresh retains the previous catalog. Correct the reported file and retry. Never rebuild the server for a new round.
 - Confirm the new ID in `cuts` or `clips[].versions` and check the previous one still exists. The current cut comes from `timeline.json` in the first matching root. Clip versions sort by round number. Use `GET api/timeline?id=...` for a cut’s markers and `GET api/media?id=...` for the selected file’s metadata and notes. URL-encode IDs.
-- Open the project URL for the current cut or append `#id=0%3AIntro_r2.mov&f=0` for a specific returned ID. Open tabs check for updates every two seconds. **Refresh** also rescans manually. Existing viewers keep their selection and drafts. Choose **Version** for an older round and **Open latest** to return. Save or clear drafts before switching. Check prior notes against that version before applying changes.
-- **Full timeline** and **Clips** remember their selections within the tab. Use **Speed** from 0.25× through 8× in either mode, including marker playback and looping. Speed does not change frame numbers. Clip time starts at zero. Cut time follows Resolve.
+- Open the project URL for the current cut or append `#id=0%3AIntro_r2.mov&f=0` for a specific returned ID. Open tabs check for updates every two seconds. Use the publish command to rescan finished renders. Existing viewers keep their selection and drafts. Choose **Version** for an older round and **Open latest** to return. Save or clear drafts before switching. Check prior notes against that version before applying changes.
+- **Full timeline** and **Clips** remember their selections within the tab. Use the speed value beside Play to select 0.25× through 8× for cuts, regions and clips. Clip time starts at zero. Cut time follows Resolve.
 
 - **J** plays backward silently, **K** pauses on the current frame and resets speed, and **L** plays forward. Hold **K** and tap **J** or **L** for five frames backward or forward. Comma and period step one frame. Tap the same direction without K again to double speed up to 8×. Switching direction starts at 1×. These keys respect marker boundaries and loops. Reverse playback uses frame seeks and may skip frames on demanding footage.
+
+## Script Sync
+
+A first assembly can start with an exported MP4, without an NLE. Transcribe the exact reviewed file locally.
+For example, with an installed speech engine and model, run the following in the kit.
+
+```sh
+python3 tools/transcribe.py project/renders/Episode_r1.mp4 --out project/renders
+python3 tools/review_server.py --publish
+```
+
+This creates `Episode_r1/words.json`. An alternative is `Episode_r1.words.json` beside the video.
+Supply only one. Include the exact video filename and duration in seconds, then an array of timed words.
+
+```json
+{"video":"Episode_r1.mp4","duration":20,"words":[
+  {"w":"We","start":0.25,"end":0.54},
+  {"w":"started","start":0.56,"end":0.97,"paragraph":true}
+]}
+```
+
+Use seconds relative to this movie. Each revision needs its own transcript. The project-relative
+`GET api/script?id=...` returns timed words for that version. For full timeline mode, use the cut helper
+below with a marker array (empty is fine) and the true rate and frame count. For a first assembly
+with no source timecode, use zero. An individual render also supports Script Sync in Clips.
+
+Select **Script Sync** beside Markers or Clips. Click a word to seek. In Marker region, script jumps follow each target marker. Unmarked text temporarily uses the whole cut until the next marked jump. Choose Entire cut to leave region mode. Orange tracks the spoken word,
+the shaded paragraph follows playback, and marker colors show graphic coverage. Scroll to read ahead,
+then use **Follow** to resume. **Pauses** cycles through gaps of at least one second in word timings,
+including lead and tail gaps. **Repeats** cycles through possible repeated words, short phrases and
+partial starts. These are listening cues. Transcription can miss disfluencies and a gap can contain music.
+
+Double-click or right-click a word, drag across words or click a pause to open a floating menu.
+Use **Listen** to preview the passage. Click outside the menu or press Escape to dismiss it. A pause includes only whole
+frames inside the timed gap. **Flag removal** marks a range in Script Sync. The × button clears the selection.
+Click a flagged word or pause and choose **Unflag** to withdraw its range. **Clear flags** withdraws
+all flags on this version after confirmation. These actions leave feedback, footage and transcripts alone.
+On the Mac, **Delete reply** removes one reply and **Delete** permanently removes the entire comment
+thread and its unshared review files after confirmation.
+
+### Checking Script Sync on every revision
+
+Before planning edits and again before applying them, check the exact reviewed cut or clip, including
+the previous version when revising it. From the launcher’s project URL, request
+`GET api/script-flags?id=<URL-encoded media id>`. The result contains the file, a revision number
+and the current flags with inclusive media-relative frames, selected text, author and creation time.
+Use `&revision=N` with the last seen number for that project and media ID to get just the revision
+when unchanged. A new revision with an empty list withdraws all previous suggestions.
+If the list changed, reconcile it with the editor before proceeding. Check ordinary comments separately.
+
+The player checks for changes while Script Sync is open. Its writes use `POST api/script-flags`
+with the current revision. Stale changes return 409. Each movie keeps its own
+`<movie filename>.script-sync.json` beside the render. No publish or restart is needed for flag edits.
+Before the first write, active legacy notes explicitly tagged with a script range seed the list.
+Historical comments remain untouched. Do not count those suggestions twice.
+Inspect the original audio, wait for editing approval and publish a new version with fresh timing.
+Never apply old frame numbers to a new edit automatically.
 
 ## Clip categories and updates
 
@@ -86,13 +147,13 @@ Use the actual fractional rate, for example 30000/1001. A semicolon before the f
 
 Use the same charcoal interface, orange highlights and system typography for every project. Client names are plain text. Client logos, fonts and palettes belong in the footage. The player ignores old brand overrides. Marker colors and group labels retain their editorial meaning.
 
-Keep the widescreen player on the left, filtered chronological markers on the right, and notes directly below the frame. Show client and episode at the top. Use restrained typography, thin rules and generous spacing. Reserve marker dots for editorial meaning. Use short action labels and keep every color identifiable by text. The layout stacks on small screens. Keep private editorial instructions out of visible marker descriptions unless the editor wants them there.
+On desktop, keep Markers and Script Sync to the left of the player and Notes on the right. Tablets use one tabbed panel on the right. Portrait phones put the tabs below the video. Swipe up to shrink the video and pull down at the top to expand it. Keep private editorial instructions out of visible marker descriptions unless the editor wants them there.
 
 ## Run and verify
 
 - Verify first, middle and last jumps, frame stepping, timecode, audio, marker colors and a loop against Resolve. Check every timestamp for a changed edit. Test saving on a disposable cut before handing the real cut to the editor. Keep the media and comments out of the shared template.
-- Keep **Full timeline** for continuous playback. **Marker region** expands one marker across the scrubber and pauses on its last frame. From a gap it selects the next visible marker or the final one if there are no later markers. The previous and next buttons stay in region mode. Switching back keeps the same frame. A note in a gap returns to the full cut.
-- Drag the marker slider to pause and seek. Focus it and use the arrow keys for single frames or Home and End for the first and last frame. **Loop cue** repeats the selected range. The counter starts at 1 within the region. Note positions, drawings and the timecode continue to refer to the original cut. Dots indicate open notes.
+- Use **Full timeline** (Cut on small phones) or **Clips** at the right of the header. In timeline mode the buttons below the scrubber switch between **Entire cut** and **Marker region**. The timecode is a readout. Choose **Entire cut** for continuous playback. **Marker region** expands one marker across the scrubber and pauses on its last frame. From a gap it selects the next visible marker or the final one if there are no later markers. The previous and next buttons stay in region mode. Switching back keeps the same frame. A note in a gap returns to the full cut.
+- The full cut, marker regions and clips share one playback bar below the picture. Click the video or use Play or Space to play and pause. Drag the slider to pause and seek. Focus it and use the arrow keys for single frames or Home and End for the first and last frame. **Loop cue** repeats the selected range. The slider counts frames from 1 within the displayed range. Note positions, drawings and the timecode continue to refer to the original cut. Dots indicate open notes.
 - Use **Draw** on the paused frame, then **Save note**. Drawing, text, file attachments, snapshots, replies and resolution live with the movie on disk. A download is optional. The arrows jump between filtered cues. Comma and period step individual frames. The hash in the URL restores the frame and filter.
 - For an older browser-only review, **Download notes** once from that cut and choose **Import notes** on the matching full cut. The importer accepts the old JSON with numeric fps, frame count and a notes array containing frame, tc and note. It checks timing and skips identical frame and text pairs. Imported text has no snapshot. Keep the originals until verified. New notes save directly beside the movie. The new download is a report with comment data. Copy the movie, review JSON and matching review folder together to transfer a complete round.
 - Read notes using `python3 tools/review_notes.py` with the same custom roots as the server. Open snapshots and attachments. For timeline comments the tool shows the edit timecode, cue and local frame offset. A gap can have a note without a cue. Check which version the note belongs to. Follow [the revision workflow](REVIEW_WORKFLOW.md) and preserve prior versions.

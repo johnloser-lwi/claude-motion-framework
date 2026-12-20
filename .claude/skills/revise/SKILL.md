@@ -6,6 +6,7 @@ description: Handle the user's review notes on MG scenes in this framework (from
 # Revise
 
 ## Collect
+- Check `GET api/script-flags?id=<encoded media id>` from the project URL on every revision and before editing. Use the reviewed version’s latest flags separately from comments. An empty list withdraws earlier flags. Wait for editing approval.
 - Follow [the single review workflow](../../../docs/TIMELINE_REVIEW.md) for clips and cuts.
   Clip frames are local to the render. For timeline feedback, use the original round’s marker map.
   Match each note to its exact cut, edit timecode and cue offset. Verify the current scene start

@@ -7,95 +7,158 @@
   <title>Timeline review</title>
   <link rel="stylesheet" href="/ui/timeline.css">
   <script src="/ui/draw.js" defer></script>
+  <script src="/ui/script-sync.js" defer></script>
   <script src="/ui/timeline.js" defer></script>
 </head>
 <body>
 <main>
   <header>
-    <div><a class="projects" href="/projects" target="_blank" rel="noopener">‹ All projects</a><small id="client"></small><h1 id="title">Timeline review</h1></div>
-    <div class="control"><small id="spec"></small><button id="refresh">Refresh</button></div>
-  </header>
-  <div class="switcher control">
-    <div role="group" aria-label="Review mode" class="modes">
-      <button id="timelineMode">Full timeline</button><button id="clipMode">Clips</button>
+    <div class="projectInfo">
+      <a class="projects" href="/projects" aria-label="All projects">‹ All projects</a><small id="client"></small>
+      <div class="videoName"><div class="filePicker">
+          <h1 id="title">Timeline review</h1>
+          <select id="version" aria-label="File version"></select>
+        </div><small id="spec"></small></div>
     </div>
-    <label for="version">Version</label><select id="version"></select>
-    <button id="latest" hidden>Open latest</button>
-    <strong class="updated" id="updated" hidden>Updated</strong>
-  </div>
+    <div class="modeActions">
+      <button id="latest" hidden>Open latest</button>
+      <button id="more" popovertarget="extras" aria-label="More review actions" hidden>•••</button>
+      <div role="group" aria-label="Review mode" class="modes">
+        <button id="timelineMode" aria-label="Full timeline"><span>Full timeline</span><span class="compactMode">Cut</span></button>
+        <button id="clipMode">Clips</button>
+      </div>
+      <div id="extras" popover></div>
+    </div>
+  </header>
   <div id="notice" role="status"></div>
   <div role="alert" id="error" hidden></div>
   <div class="layout" hidden>
-    <section>
-      <div id="player">
-        <div id="stage"><video id="cut" controls playsinline preload="metadata"></video><img id="still" alt="Review still" hidden><canvas id="ink" aria-label="Draw on the paused frame"></canvas></div>
-        <div id="regionBar" hidden>
-          <button id="play">Play</button>
-          <div id="rail">
-            <div id="pins" aria-hidden="true"></div>
-            <input id="scrub" type="range" min="0" step="1" value="0" aria-label="Frame in marker">
-          </div>
-          <time id="position"></time>
-          <button id="sound">Mute</button>
-          <button id="expand" title="Full screen" aria-label="Full screen">⛶</button>
-        </div>
-      </div>
-      <div id="toolbar" class="control" hidden>
-        <button data-tool="pen" aria-pressed="true">Pen</button>
-        <button data-tool="arrow">Arrow</button>
-        <button data-tool="rect">Box</button>
-        <button data-tool="ellipse">Circle</button>
-        <input type="color" id="color" value="#ff3b30" aria-label="Stroke color">
-        <button id="undo">Undo</button><button id="clear">Clear</button>
-      </div>
-      <div class="transport">
-        <button id="prev">← Previous</button>
-        <div id="scope" role="group" aria-label="Playback range">
-          <button id="full" aria-pressed="true">Entire cut</button>
-          <button id="region" aria-pressed="false" disabled>Marker region</button>
-        </div>
-        <time id="clock" title="Resolve timecode"></time>
-        <button id="next">Next →</button>
-      </div>
-      <small id="category"></small>
-      <h2 id="heading"></h2>
-      <p id="description"></p>
-      <div class="control">
-        <strong id="direction" role="status" hidden></strong>
-        <label for="speed">Speed</label>
-        <select id="speed">
-          <option value="0.25">0.25×</option><option value="0.5">0.5×</option><option value="0.75">0.75×</option>
-          <option value="1" selected>1×</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option>
-          <option value="2">2×</option><option value="4">4×</option><option value="8">8×</option>
-        </select>
-        <button id="back">−1 frame</button>
-        <button id="ahead">+1 frame</button>
-        <button id="loop" aria-pressed="false">Loop cue</button>
-        <button id="draw" aria-pressed="false">Draw</button>
-        <button id="attach">Attach files</button>
-        <input type="file" hidden multiple id="files">
-      </div>
-      <div id="shortcuts" class="control" style="margin-top:10px;color:var(--sub)">J reverse · K pause · L forward · Tap again for 2×, 4× or 8× · Hold K + J / L for ±5 frames</div>
-      <form id="feedback">
-        <label for="note">Frame note</label>
-        <div class="control" id="uploads"></div>
-        <textarea id="note" rows="2" placeholder="Pause on a frame to leave a note"></textarea>
-        <div class="control">
-          <button id="save" type="submit" disabled>Save note</button>
-          <button id="download" type="button">Download notes</button>
-          <button id="import" type="button" disabled title="Bring in text notes exported by a browser-only review">Import notes</button>
-          <input type="file" hidden id="legacy" accept="application/json,.json">
-          <span id="count" role="status"></span>
-        </div>
-      </form>
-      <div id="saved"></div>
-    </section>
     <aside>
+      <div class="sideTabs" role="group" aria-label="Review panel" hidden>
+        <button id="browseTab" aria-pressed="true">Markers</button>
+        <button id="scriptTab" aria-pressed="false">Script Sync</button>
+        <button id="notesTab" aria-pressed="false" hidden>Notes <span id="badge"></span></button>
+      </div>
+      <div id="browsePanel">
       <input id="search" type="search" placeholder="Find a clip or still" aria-label="Find a clip or still" hidden>
       <nav aria-label="Filter by marker"></nav>
       <div id="markers"></div>
-      <footer>Arrow keys jump between cues. Comma and period step one frame. In a marker region, drag the slider or use its arrow keys for frame control.</footer>
+      </div>
+      <div id="scriptPanel" hidden>
+        <div class="control scriptTools">
+          <button id="follow" aria-pressed="true">Follow</button>
+          <button id="gaps" title="Next pause of one second or longer">Pauses</button>
+          <button id="repeats" title="Next possible stutter or repeated phrase">Repeats</button>
+          <button id="clearFlags" disabled>Clear flags (0)</button>
+        </div>
+        <div id="scriptSelection" role="group" aria-label="Transcript selection actions" hidden>
+          <span id="selectionInfo"></span>
+          <div class="control"><button id="listen">Listen</button><button id="flag">Flag removal</button><button id="unflag" hidden>Unflag</button><button id="dismiss" title="Clear selection (Esc)" aria-label="Clear selection">×</button></div>
+        </div>
+        <div id="transcript" aria-label="Timed transcript"></div>
+        <span id="guide" role="status" class="srOnly"></span>
+      </div>
     </aside>
+    <section class="viewer" aria-label="Player">
+      <div id="player">
+        <div class="screen"><div id="stage"><video id="cut" playsinline preload="metadata"></video><img id="still" alt="Review still" hidden><canvas id="ink" aria-label="Draw on the paused frame"></canvas></div>
+          <div id="toolbar" role="group" aria-label="Drawing tools" hidden>
+            <button data-tool="pen" aria-pressed="true" aria-label="Pen" title="Pen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 16 12-12a2.8 2.8 0 0 1 4 4L8 20l-5 1zM14 6l4 4"/></svg></button>
+            <button data-tool="arrow" aria-pressed="false" aria-label="Arrow" title="Arrow"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20 20 4M8 4h12v12"/></svg></button>
+            <button data-tool="rect" aria-pressed="false" aria-label="Rectangle" title="Rectangle"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/></svg></button>
+            <button data-tool="ellipse" aria-pressed="false" aria-label="Ellipse" title="Ellipse"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/></svg></button>
+            <div class="swatches" role="group" aria-label="Stroke color">
+              <button data-color="#ff56db" aria-pressed="false" aria-label="Pink" title="Pink"></button>
+              <button data-color="#ffcf22" aria-pressed="false" aria-label="Yellow" title="Yellow"></button>
+              <button data-color="#00cc73" aria-pressed="false" aria-label="Green" title="Green"></button>
+              <button data-color="#ff3b30" aria-pressed="true" aria-label="Red" title="Red"></button>
+              <label class="customColor" title="Custom color"><input type="color" id="color" value="#ff3b30" aria-label="Custom color"></label>
+            </div>
+            <button id="undo" disabled aria-label="Undo" title="Undo (Ctrl+Z or ⌘Z)" aria-keyshortcuts="Control+Z Meta+Z"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5 3 11l6 6M3 11h11a6 6 0 0 1 6 6v2"/></svg></button>
+            <button id="redo" disabled aria-label="Redo" title="Redo (Ctrl+Shift+Z or ⇧⌘Z)" aria-keyshortcuts="Control+Shift+Z Meta+Shift+Z"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5 6 6-6 6m6-6H10a6 6 0 0 0-6 6v2"/></svg></button>
+            <button id="clear" disabled aria-label="Clear drawing" title="Clear drawing"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7"/></svg></button>
+          </div>
+        </div>
+        <div id="regionBar" role="group" aria-label="Playback controls">
+          <div id="rail">
+            <div id="pins" aria-hidden="true"></div>
+            <input id="scrub" type="range" min="0" step="1" value="0" aria-label="Playback frame">
+          </div>
+          <div class="barLeft">
+          <button id="play" title="Play" aria-label="Play">
+            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <path id="startIcon" d="M5 3.7a1 1 0 0 1 1.5-.86l14 8.3a1 1 0 0 1 0 1.72l-14 8.3A1 1 0 0 1 5 20.3Z"/>
+              <path id="pauseIcon" d="M5 3h5v18H5zM14 3h5v18h-5z" hidden/>
+              <path id="replayIcon" d="M3 4v6h6M3.5 10A9 9 0 1 1 4 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" hidden/>
+            </svg>
+          </button>
+          <button id="loop" title="Loop cue" aria-label="Loop cue" aria-pressed="false">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 2l4 4-4 4M21 6H8a5 5 0 0 0-5 5M7 22l-4-4 4-4M3 18h13a5 5 0 0 0 5-5"/></svg>
+          </button>
+          <select id="speed" title="Playback speed" aria-label="Playback speed">
+            <option value="0.25">0.25×</option><option value="0.5">0.5×</option><option value="0.75">0.75×</option>
+            <option value="1" selected>1.0×</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option>
+            <option value="1.75">1.75×</option><option value="2">2×</option><option value="4">4×</option><option value="8">8×</option>
+            <option id="shuttleSpeed" hidden disabled></option>
+          </select>
+          <button id="sound" aria-label="Mute" title="Mute">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M3 9h4l5-4v14l-5-4H3Z"/>
+              <path id="waves" d="M16 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/>
+              <path id="silent" d="m16 9 6 6m0-6-6 6" hidden/>
+            </svg>
+          </button>
+          </div>
+          <div class="barModes">
+            <div id="scope" class="modes" role="group" aria-label="Playback range">
+              <button id="full" aria-pressed="true">Entire cut</button>
+              <button id="region" aria-pressed="false" disabled>Marker region</button>
+            </div>
+          </div>
+          <time id="clock" aria-label="Timecode"></time>
+          <div class="barRight">
+          <button id="prev" title="Previous" aria-label="Previous">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 5v14M19 5 9 12l10 7Z"/></svg>
+          </button>
+          <button id="next" title="Next" aria-label="Next">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 5v14M5 5l10 7-10 7Z"/></svg>
+          </button>
+          <button id="expand" title="Full screen" aria-label="Full screen">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path id="enterIcon" d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/>
+              <path id="exitIcon" d="M9 3v6H3m18 0h-6V3m0 18v-6h6M3 15h6v6" hidden/>
+            </svg>
+          </button>
+          </div>
+        </div>
+      </div>
+    </section>
+    <section class="notes" id="notes" aria-label="Notes">
+      <div class="noteHead"><h2>Notes</h2><span id="count" role="status"></span></div>
+      <div class="control noteFiles">
+          <button id="download" type="button">Download notes</button>
+          <button id="import" type="button" disabled title="Bring in text notes exported by a browser-only review">Import notes</button>
+          <input type="file" hidden id="legacy" accept="application/json,.json">
+      </div>
+      <div id="saved" role="region" aria-label="Saved comments" tabindex="0"></div>
+      <form id="feedback" aria-label="New frame comment">
+        <div class="control" id="uploads"></div>
+        <textarea id="note" rows="2" aria-label="Comment on this frame" placeholder="Write a new comment…"></textarea>
+        <div class="control composerTools">
+          <time id="draftTime" title="Comment timecode"></time>
+          <button type="button" id="draw" aria-pressed="false" aria-label="Draw on frame" title="Draw on frame">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 15-1 6 6-1L21 8a2 2 0 0 0 0-3l-2-2a2 2 0 0 0-3 0Z M14 5l5 5M4 15l5 5"/></svg>
+          </button>
+          <button type="button" id="attach" aria-label="Attach files" title="Attach files">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m20 11-9 9a6 6 0 0 1-8.5-8.5L12 2a4 4 0 0 1 5.7 5.7L8.5 17a2 2 0 0 1-2.8-2.8l8.5-8.5" transform="translate(1 0)"/></svg>
+          </button>
+          <input type="file" hidden multiple id="files">
+          <button id="save" type="submit" disabled aria-label="Send comment" title="Send comment">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m21 3-7 18-4-7-7-4Z M10 14 21 3"/></svg>
+          </button>
+        </div>
+      </form>
+    </section>
   </div>
 </main>
 </body>

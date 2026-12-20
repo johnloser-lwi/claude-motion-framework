@@ -28,7 +28,10 @@ BASE = Path(__file__).resolve().parents[1]
 SERVICE = "motion-kit-review"
 API = 1
 PORT = 47321
-FILES = ("tools/review_devices.py", "review/pair.html", "review/MotionReview.icns", "tools/review_server.py", "tools/review_hub.py", "tools/timeline_review.py",
+FONT_FILES = ("inter.css", "OFL.txt", *(
+    f"inter-{script}-wght-normal.woff2" for script in
+    ("latin", "latin-ext", "vietnamese", "greek", "greek-ext", "cyrillic", "cyrillic-ext")))
+FILES = (*(f"review/fonts/{name}" for name in FONT_FILES), "review/script-sync.js", "tools/review_devices.py", "review/pair.html", "review/MotionReview.icns", "tools/review_server.py", "tools/review_hub.py", "tools/timeline_review.py",
          "review/draw.js", "review/timeline.html", "review/timeline.js", "review/timeline.css",
          "review/projects.html", "review/projects.js", "review/projects.css")
 
@@ -153,17 +156,40 @@ class Router(engine.Handler):
         path = url.path
         registry = self.server.registry
         try:
+            # The pairing screen also uses these public, bundled resources.
+            if method == "GET" and path.startswith("/ui/fonts/") and path[10:] in FONT_FILES:
+                return self.send_file(engine.UI_DIR / "fonts" / path[10:])
             devices = self.server.devices
             if remote:
                 if not devices.authorize(self, path, method, engine.UI_DIR):
                     return
                 if method != "GET" and not (method=="POST" and re.fullmatch(
-                        r"/p/[a-f0-9]{32}/api/(comment|update|attach)", path)):
+                        r"/p/[a-f0-9]{32}/api/(comment|update|attach|script-flags)", path)):
                     return self.fail(403,"Manage projects on the Mac")
                 if path != "/api/projects" and path != "/projects" and not path.startswith(("/p/", "/ui/")):
                     return self.fail(403,"Manage projects on the Mac")
                 if path.endswith("/api/library"):
                     return self.fail(403, "Use the review catalog")
+            elif path == "/api/restart" and method == "POST":
+                if self.headers.get("X-Motion-Review") != "dashboard":
+                    return self.fail(403, "Use the dashboard")
+                data = self.body_json()
+                if data.get("instance") != self.server.identity["instance"] or data.get("sharing") != devices.status():
+                    return self.fail(409, "Server or pairing status changed. Check again before restarting.")
+                build = read("installed.json", {}).get("build", self.server.identity["build"])
+                if not re.fullmatch("[0-9a-f]{16}", build):
+                    return self.fail(400, "Invalid installed release")
+                release = HOME / "releases" / build
+                if not (release / "tools/review_hub.py").is_file():
+                    return self.fail(400, "Reinstall Motion Review before restarting.")
+                if not self.server.restart_lock.acquire(blocking=False):
+                    return self.fail(409, "Already restarting")
+                self.server.restart_build = build
+                try:
+                    self.send_json({"restarting": True, "build": build})
+                finally:
+                    self.server.shutdown()
+                return
             elif path == "/api/devices" and method == "GET":
                 return self.send_json(devices.status())
             elif path in ("/api/devices/invite", "/api/devices/stop") and method == "POST":
@@ -176,7 +202,7 @@ class Router(engine.Handler):
                 return self.send_json({"projects": list(registry.summaries())})
             if path in ("/","/projects") and method == "GET":
                 return self.send_file(engine.UI_DIR / "projects.html", "text/html; charset=utf-8")
-            if path in ("/ui/projects.js", "/ui/projects.css", "/ui/draw.js", "/ui/timeline.js", "/ui/timeline.css") and method == "GET":
+            if path in ("/ui/script-sync.js", "/ui/projects.js", "/ui/projects.css", "/ui/draw.js", "/ui/timeline.js", "/ui/timeline.css") and method == "GET":
                 return self.send_file(engine.UI_DIR / path.split("/")[-1])
             if (method == "POST" and path == "/api/projects") or method == "DELETE":
                 if not secrets.compare_digest(self.headers.get("Authorization", ""), "Bearer "+self.server.token):
@@ -211,16 +237,18 @@ class Router(engine.Handler):
             self.fail(400, "Review unavailable" if remote else str(exc))
 
 
-def serve(build):
+def serve(build, restart_port=None):
     with (HOME / "server.lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        port = read("settings.json")["port"]
+        port = restart_port or read("settings.json")["port"]
         try:
             server = engine.ThreadingHTTPServer(("127.0.0.1", port), Router)
         except OSError as exc:
             if exc.errno != errno.EADDRINUSE:
                 raise
             server = engine.ThreadingHTTPServer(("127.0.0.1", 0), Router)
+        server.restart_lock = threading.Lock()
+        server.restart_build = None
         server.registry = Registry()
         server.devices = Devices(HOME, server)
         server.identity = dict(service=SERVICE, api=API, instance=uuid.uuid4().hex,
@@ -229,6 +257,14 @@ def serve(build):
         write("runtime.json", dict(server.identity, token=server.token))
         with server:
             server.serve_forever()
+        if server.restart_build:
+            server.devices.stop()
+            target = HOME / "releases" / server.restart_build
+            # Replace this process after closing the listeners. The new release
+            # reacquires the singleton lock and publishes a fresh instance ID.
+            os.chdir(target)
+            os.execv(sys.executable, [sys.executable, "-B", str(target / "tools/review_hub.py"),
+                                      "--serve", server.restart_build, str(server.server_port)])
 
 
 def request(runtime, path, method="GET", body=None):
@@ -276,6 +312,7 @@ def install(build):
     if not command.exists() or command.read_text() != script:
         command.write_text(script)
         command.chmod(0o700)
+    write("installed.json", {"build": build})
     return dest
 
 
@@ -396,5 +433,5 @@ def launch():
         parser.error(str(exc))
 
 
-if __name__ == "__main__" and len(sys.argv) == 3 and sys.argv[1] == "--serve":
-    serve(sys.argv[2])
+if __name__ == "__main__" and len(sys.argv) in (3, 4) and sys.argv[1] == "--serve":
+    serve(sys.argv[2], int(sys.argv[3]) if len(sys.argv) == 4 else None)

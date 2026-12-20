@@ -62,6 +62,23 @@ class TimelineTests(unittest.TestCase):
                     self.read()
                 self.data[k] = orig
 
+    def test_word_sidecar(self):
+        from timeline_review import script_for
+        movie = self.root / self.data["video"]
+        info = dict(fps_exact="24", frames=48)
+        self.assertEqual(script_for(movie, info)["words"], [])
+        sidecar = movie.with_suffix(".words.json")
+        source = dict(video=movie.name, duration=2, words=[
+            dict(w="We,",start=0,end=.2),dict(w="we",start=.4,end=.6)])
+        sidecar.write_text(json.dumps(source))
+        self.assertEqual(len(script_for(movie, info)["words"]), 2)
+        for invalid in ({"duration":10}, {"video":"other.mp4"},
+                        {"words":[dict(w="bad",start=1.2,end=.8)]},
+                        {"words":[dict(w="bad",start=2,end=2.5)]}):
+            sidecar.write_text(json.dumps({**source, **invalid}))
+            with self.assertRaises(ValueError):
+                script_for(movie, info)
+
     def test_standard_theme(self):
         self.data["brand"] = {"accent": "#000000", "fonts": {"400": "missing.ttf"}}
         cut = self.read()
