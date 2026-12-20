@@ -88,7 +88,8 @@ textarea { resize: vertical; display: block; width: 100%; background: transparen
   width:32px; height:32px; padding:0; touch-action:manipulation; background:none; border:0;
 }
 #regionBar button svg { width:18px; height:18px; pointer-events:none }
-#play, #regionBar button:hover { color:var(--accent) }
+#regionBar button:hover { color:var(--accent) }
+#regionBar #play { color:#fff }
 @media (pointer:coarse) {
   #regionBar button::after { content:""; position:absolute; inset:-2px 0 }
 }
@@ -112,11 +113,6 @@ header .modes { padding:2px }
 header .modes button { height:28px; padding:0 12px }
 header .modes button[aria-pressed=true] { background:var(--accent); color:#000 }
 header .modes button:not([aria-pressed=true]):hover { color:white }
-.compactMode { display:none }
-@media(max-width:480px) {
-  #timelineMode span:first-child { display:none }
-  #timelineMode .compactMode { display:inline }
-}
 .modes, .sideTabs { display:flex; align-items:center; padding:3px; border-radius:10px; background:#2a2a2a }
 .modes button, .sideTabs button { background:none; color:var(--sub); border-radius:7px; font-weight:550; white-space:nowrap }
 .updated { color:var(--accent); font-size:12px; font-weight:600 }
@@ -367,18 +363,21 @@ aside:has(> #notes:not([hidden])) .sideTabs { margin-inline:var(--panel-inset) }
 .barRight { justify-content:flex-end }
 #regionBar button[aria-pressed=true] { color:var(--accent) }
 #rail { margin-bottom:6px; grid-column:1/-1; position:relative; height:22px; display:flex; align-items:center }
+#regionBar:has(#region[aria-pressed=true]) #scrub { --played:var(--accent) }
 #scrub {
+  --played:#fff;
   appearance:none; width:100%; margin:0; height:22px; border:0; touch-action:none; cursor:ew-resize;
-  background:linear-gradient(to right,var(--accent) var(--progress,0%),#494949 var(--progress,0%)) center/100% 3px no-repeat
+  background:linear-gradient(to right,var(--played) var(--progress,0%),#494949 var(--progress,0%)) center/100% 3px no-repeat
 }
-#scrub::-webkit-slider-thumb { appearance:none; width:10px; height:10px; background:var(--accent); border-radius:50% }
-#scrub::-moz-range-thumb { width:10px; height:10px; background:var(--accent); border:none; border-radius:50% }
+#scrub::-webkit-slider-thumb { appearance:none; width:10px; height:10px; background:var(--played); border-radius:50% }
+#scrub::-moz-range-thumb { width:10px; height:10px; background:var(--played); border:none; border-radius:50% }
 #clock { justify-self:end; padding:0 10px; font:12px Inter,system-ui,sans-serif; font-variant-numeric:tabular-nums }
 .barModes { display:flex; justify-content:center }
 .barModes .modes { padding:2px; border-radius:9px }
 #regionBar .modes button { width:auto; flex:none; height:28px; padding:0 10px; font-size:12px; color:var(--sub) }
 #regionBar .modes button:hover { color:white }
-#regionBar #scope button[aria-pressed=true] { background:#494949; color:white }
+#regionBar #full[aria-pressed=true] { background:#494949; color:white }
+#regionBar #region[aria-pressed=true] { background:var(--accent); color:#000 }
 #player:fullscreen { container-type:inline-size }
 @container (min-width:650px) {
   #clock, .barRight { grid-area:2/3; justify-self:end }
@@ -400,10 +399,10 @@ aside:has(> #notes:not([hidden])) .sideTabs { margin-inline:var(--panel-inset) }
 }
 @media(max-width:767.98px) and (orientation:portrait){
   .viewer { display:contents }
-  .layout { grid-template-rows:auto minmax(0,1fr) auto }
-  #player:not(:fullscreen) .screen { grid-row:1; aspect-ratio:var(--aspect,16/9); margin-bottom:6px }
-  aside { grid-row:2 }
-  #regionBar { grid-row:3; grid-template-columns:1fr auto 1fr }
+  .layout { grid-template-rows:auto auto minmax(0,1fr) }
+  #player:not(:fullscreen) .screen { grid-row:1; aspect-ratio:var(--aspect,16/9) }
+  aside { grid-row:3 }
+  #regionBar { grid-row:2; grid-template-columns:1fr auto 1fr }
   .barModes:has([hidden]) { display:none }
   .barModes { grid-column:1/-1; grid-row:3; margin:4px 0 }
   #clock { justify-self:center; padding:0 }
