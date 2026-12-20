@@ -56,16 +56,10 @@ The user's phrases (from README.md) map to:
   Tell them it is ready in project > renders, in plain words.
 - "Make the animation for the yellow marker at <timecode>" -> read the marker, length and words from Resolve.
 - "Put it on the timeline." -> HYPERFRAMES_TECHNICAL.md section 7.
-- For a full edit use the branded timeline review by default. Follow docs/TIMELINE_REVIEW.md.
-  Prepare the current review movie and its timeline.json with the actual marker ranges and timecode.
-  Run python3 tools/review_server.py in the background. Verify the client and cut before reusing
-  a running instance. If the port is busy use --port 0 and open the printed local address.
-  Verify marker jumps and drawing. One server hosts the cut, notes and optional /library view.
-  With no timeline configured the server opens the clip library.
-- The clip library keeps its tab, search, sort and paused frame in the address (a refresh comes back to the same
-  place), has Select for changing many clips' status at once, and Prev / Next clip in the player ([ and ] keys).
-  Sort: Name (default, natural order), Timeline position (the scene's "at" frame, found by matching the render's
-  name to its scene folder, so keep render names = scene names), Newest first.
+- Follow [Motion Review](docs/TIMELINE_REVIEW.md) for every cut, region, clip and still.
+  Run `python3 tools/review_server.py --open` from the client kit. Keep all media and notes local to it.
+  Publish new round names with `python3 tools/review_server.py --publish` and verify the returned IDs.
+  Use the same ordered roots. The launcher handles registration, discovery and startup. Never guess ports.
 - "Render it without sound." / "with sound" -> `--no-audio` / `--audio` on that render (ss_render.py,
   render_parallel.py, mg3d `Scene(audio=...)`). Default: every render carries the timeline's own sound from the
   scene's `at` frame (tools/timeline_audio.py, setup in docs/HYPERFRAMES_TECHNICAL.md 6). Before the first MG of a
@@ -130,7 +124,7 @@ CLAUDE.md, README.md
 docs/        ANIMATION_FUNDAMENTALS, STYLE_LEARNING (the study process), HYPERFRAMES_TECHNICAL, BLENDER_TECHNICAL,
              REVIEW_WORKFLOW; study/ = BRIEF.md (shared by the track agents) + one guide per track (look, motion,
              text, patterns, pacing, sound)
-review/      full timeline and clip library, served by tools/review_server.py with no build step
+review/      one player for timeline, marker regions, clips and versions, served by tools/review_server.py with no build step
 engine/      core.js (global K, style-neutral), base.css (structure only)
 style/       learned style pack (placeholder neutral until learned); STYLE.template.md; edit.template.json (edit
              rules: pacing, sync, patterns, text kinds, sound); blender.json (3D values); checks.json (checker rules)

@@ -1,20 +1,9 @@
 #!/usr/bin/env python3
-"""Review page: a local, frame.io-style place to review renders and designs.
+"""Register or publish this kit on the per-user Motion Kit review server.
 
-    python3 tools/review_server.py [--root DIR ...] [--port 8765]
-
-Then open http://localhost:8765 . Standard library only (plus ffmpeg/ffprobe for
-previews). Binds to 127.0.0.1, so only this computer can reach it.
-
-What it serves
-- review/            the web page (index.html, app.js, app.css)
-- /api/library       every video and picture under the roots, grouped into version
-                     stacks (name_r1, name_r2 ... or _v1, _v2 ...), with comment counts and,
-                     when the clip's scene is found, its place on the edit timeline ("at" in
-                     the scene's plan.json / report.json; the page can sort by it)
-- /api/media?id=     one item: probe info + its review (comments, status)
-- /media/<id>        the file itself, or a browser-playable preview of it (Range ok)
-- /thumb/<id>        a poster picture
+Run python3 tools/review_server.py --open to open this project.
+Run python3 tools/review_server.py --publish after finishing a batch.
+Run python3 tools/review_server.py --dashboard to browse all projects.
 
 Where reviews are kept (agents read these; tools/review_notes.py prints them)
 - next to each file:  <name>.review.json      comments, drawings, status
@@ -28,14 +17,15 @@ Previews: files Chrome can't play (ProRes, alpha, HEVC) get an H.264 preview mad
 the GPU encoder (h264_videotoolbox), alpha flattened on dark grey, max 1920 wide. No CPU
 encoder fallback unless --allow-cpu-preview is given.
 """
-import argparse
+from contextvars import ContextVar, copy_context
+from contextlib import contextmanager
+from dataclasses import dataclass, field
 import hashlib
 import json
 import mimetypes
 import os
 import re
 import subprocess
-import sys
 import threading
 import time
 import uuid
@@ -61,10 +51,28 @@ FONT_EXT = {".ttf", ".otf", ".woff", ".woff2"}
 MAX_ATTACH = 2 * 1024 ** 3          # one attached file, bytes
 ATTACH_CSP = "sandbox; default-src 'none'; img-src 'self' data:; media-src 'self'; style-src 'unsafe-inline'"
 
-ROOTS: list[Path] = []
-ALLOW_CPU = False
-TIMELINE = None
-TIMELINE_FONTS = {}
+@dataclass
+class Project:
+    kit: Path
+    roots: list[Path]
+    config: Path | None = None
+    allow_cpu: bool = False
+    session: dict = field(default_factory=dict)
+    refresh_lock: threading.RLock = field(default_factory=threading.RLock)
+
+
+_current = ContextVar("review_project")
+
+
+@contextmanager
+def project_scope(project):
+    token = _current.set(project)
+    try:
+        yield project
+    finally:
+        _current.reset(token)
+
+
 LOCK = threading.Lock()
 PROBE_CACHE: dict[str, dict] = {}
 JOBS: dict[str, dict] = {}  # preview jobs by cache key
@@ -75,22 +83,28 @@ def media_id(root_i: int, rel: str) -> str:
     return f"{root_i}:{rel}"
 
 
-def resolve_id(mid: str) -> tuple[Path, Path, str]:
+def resolve_id(mid: str, published=False) -> tuple[Path, Path, str]:
     """id -> (root, absolute file, rel). Raises ValueError if outside the roots."""
+    if published and mid not in _current.get().session["media"]:
+        raise ValueError("Media has not been published")
     try:
         ri, rel = mid.split(":", 1)
-        root = ROOTS[int(ri)]
+        if not ri.isdecimal() or str(int(ri)) != ri:
+            raise ValueError("bad root")
+        root = _current.get().roots[int(ri)]
     except (ValueError, IndexError):
         raise ValueError("bad id")
     # Keep the path as listed (no symlink resolving): reviews are written next to the
     # file the user sees in this folder, never into a folder a link points to.
-    if os.path.isabs(rel) or ".." in Path(rel).parts:
+    if os.path.isabs(rel) or ".." in Path(rel).parts or Path(rel).suffix.lower() not in VIDEO_EXT | IMAGE_EXT:
         raise ValueError("outside root")
     p = Path(os.path.normpath(root / rel))
-    if root not in p.parents:
+    if root not in p.parents or root not in p.resolve().parents:
         raise ValueError("outside root")
     if not p.is_file():
         raise ValueError("no such file")
+    if p.resolve() != p or any(f.is_symlink() for f in (sidecar(p), snap_dir(p), files_dir(p))):
+        raise ValueError("Review files must be local to the registered folder")
     return root, p, rel
 
 
@@ -191,7 +205,7 @@ def start_preview(root: Path, p: Path) -> dict:
         if job:
             return job
         job = JOBS[key] = {"state": "working", "progress": 0.0}
-    threading.Thread(target=_make_preview, args=(p, out, job), daemon=True).start()
+    threading.Thread(target=copy_context().run, args=(_make_preview, p, out, job), daemon=True).start()
     return job
 
 
@@ -208,7 +222,7 @@ def _make_preview(p: Path, out: Path, job: dict):
         vf = f"[0:v]scale={sw}:{sh},format=yuv420p[v]"
     gop = max(1, int(round(info.get("fps", 30) / 2)))
     encoders = [["-c:v", "h264_videotoolbox", "-b:v", "14M", "-maxrate", "20M", "-bufsize", "28M"]]
-    if ALLOW_CPU:
+    if _current.get().allow_cpu:
         encoders.append(["-c:v", "libx264", "-preset", "fast", "-crf", "18"])
     total = max(info.get("duration", 0), 0.01)
     err = ""
@@ -229,7 +243,7 @@ def _make_preview(p: Path, out: Path, job: dict):
             return
         err = (proc.stderr.read() or "")[-400:]
     job["state"] = "failed"
-    job["error"] = ("The GPU encoder could not make a preview. " + err.strip()) if not ALLOW_CPU else err.strip()
+    job["error"] = ("The GPU encoder could not make a preview. " + err.strip()) if not _current.get().allow_cpu else err.strip()
     try:
         tmp.unlink()
     except OSError:
@@ -291,7 +305,7 @@ _norm = lambda s: re.sub(r"[^a-z0-9]", "", s.lower())
 def scene_index(root: Path) -> list[tuple[str, float]]:
     """Scene folders that sit near a review root, as (normalised name, timeline frame), longest name first.
     A scene says where it sits on the edit timeline with "at" in plan.json (2D) or report.json (3D)."""
-    dirs = {FRAMEWORK / "project", FRAMEWORK / "project" / "blender", root.parent, root.parent / "blender"}
+    dirs = {_current.get().kit / "project", _current.get().kit / "project" / "blender", root.parent, root.parent / "blender"}
     found: dict[str, float] = {}
     for d in dirs:
         try:
@@ -326,18 +340,18 @@ def timeline_frame(stem: str, scenes: list[tuple[str, float]]):
 
 def timeline_fps():
     try:
-        return float(json.loads((FRAMEWORK / "project" / "timeline_audio.json").read_text()).get("fps") or 0) or None
+        return float(json.loads((_current.get().kit / "project" / "timeline_audio.json").read_text()).get("fps") or 0) or None
     except Exception:
         return None
 
 
 def scan() -> list[dict]:
     items = []
-    for ri, root in enumerate(ROOTS):
+    for ri, root in enumerate(_current.get().roots):
         if not root.exists():
             continue
         scenes = scene_index(root)
-        for dirpath, dirnames, filenames in os.walk(root, followlinks=True):
+        for dirpath, dirnames, filenames in os.walk(root, followlinks=False):
             dirnames[:] = [d for d in dirnames if d not in SKIP_DIRS and not d.startswith(".")
                            and not d.endswith(".review")]
             for fn in filenames:
@@ -345,6 +359,8 @@ def scan() -> list[dict]:
                 if fn.startswith(".") or fn.endswith(".part.mp4") or ext not in VIDEO_EXT | IMAGE_EXT:
                     continue
                 p = Path(dirpath) / fn
+                if p.is_symlink():
+                    continue
                 rel = str(p.relative_to(root))
                 st = p.stat()
                 rev = load_review(p) if sidecar(p).exists() else {"status": "needs_review", "comments": []}
@@ -373,9 +389,115 @@ def scan() -> list[dict]:
     return out
 
 
+def classify_clips(clips, cut):
+    """Explicit per-root assignments win. Only infer unambiguous marker matches."""
+    markers = {}
+    for marker in cut.get("markers", []):
+        key = "".join(c for c in marker["name"].casefold() if c.isalnum())
+        if key:
+            markers.setdefault(key, set()).add(marker["color"])
+    assignments = {}
+    for i, root in enumerate(_current.get().roots):
+        path = root / "clip-categories.json"
+        if path.is_file():
+            values = json.loads(path.read_text())
+            if not isinstance(values, dict) or not all(isinstance(v, str) and v.strip() for v in values.values()):
+                raise ValueError(f"Map each clip base name to a marker color in {path}")
+            assignments[i] = values
+    for stack in clips:
+        ri = int(stack["versions"][0]["id"].split(":", 1)[0])
+        base = str(Path(stack["folder"]) / stack["name"])
+        color = assignments.get(ri, {}).get(base)
+        choices = markers.get("".join(c for c in stack["name"].casefold() if c.isalnum()), set())
+        stack["color"] = color.strip().title() if color else (
+            next(iter(choices)) if len(choices) == 1 else "Uncategorized")
+
+
+def mark_updates(view):
+    """Keep the last media delta across page loads, no-op refreshes and restarts."""
+    key = hashlib.sha256(json.dumps(view["roots"]).encode()).hexdigest()[:16]
+    path = cache_dir(_current.get().roots[0]) / f"rounds-{key}.json"
+    versions = view["cuts"] + [v for stack in view["clips"] for v in stack["versions"]]
+    files = {v["id"]: cache_key(resolve_id(v["id"])[1]) for v in versions}
+    prior = json.loads(path.read_text()) if path.exists() else None
+    if prior is None or prior["files"] != files:
+        changed = [mid for mid, stamp in files.items() if prior and prior["files"].get(mid) != stamp]
+        tmp = path.with_suffix(f".{uuid.uuid4().hex}.tmp")
+        tmp.write_text(json.dumps(dict(files=files, changed=changed)))
+        os.replace(tmp, path)
+    else:
+        changed = prior["changed"]
+    updated = set(changed)
+    for v in versions:
+        v["updated"] = v["id"] in updated
+    for stack in view["clips"]:
+        stack["updated"] = any(v["updated"] for v in stack["versions"])
+
+
+def refresh():
+    """Build a replacement off to the side. A failed refresh keeps the live session."""
+    project = _current.get()
+    with project.refresh_lock:
+        if not all(root.is_dir() for root in project.roots):
+            raise ValueError("Review folder unavailable. Reconnect its volume and retry.")
+        cfg = project.config or next((r / timeline_review.CONFIG for r in project.roots
+                                   if (r / timeline_review.CONFIG).is_file()), None)
+        archives = [p for root in project.roots for p in sorted(root.glob("*.timeline.json"))
+                    if not p.name.startswith(".")]
+        paths = ([cfg] if cfg else []) + archives
+        cuts = {}
+        for path in paths:
+            cut, _ = timeline_review.load(path, project.roots, project.kit / "style", probe)
+            mid = cut["id"]
+            previous = project.session.get("cuts", {}).get(mid)
+            if previous and any(previous[k] != cut[k] for k in ("frames", "fps", "timebase", "markers")):
+                raise ValueError(f"Timing changed for {mid}. Publish a new round.")
+            if mid in cuts and cuts[mid] != cut:
+                raise ValueError(f"Conflicting manifests for {mid}. Use a new round.")
+            cuts[mid] = cut
+        missing = project.session.get("cuts", {}).keys() - cuts.keys()
+        if missing:
+            raise ValueError("Preserve previous cut manifests before refreshing: " + ", ".join(sorted(missing)))
+        active = next(iter(cuts), None)
+        clips, seen = [], {}
+        for stack in scan():
+            versions = []
+            for item in reversed(stack["versions"]):
+                mid = item["id"]
+                key = os.path.splitext(mid)[0]
+                if key in seen:
+                    raise ValueError(f"Shared notes filename for {mid} and {seen[key]}. Use unique stems.")
+                seen[key] = mid
+                if mid not in cuts:
+                    versions.append(dict(id=mid, name=item["name"]))
+            if versions:
+                clips.append(dict(name=stack["base"], folder=stack["folder"], versions=versions))
+
+        def number(mid):
+            m = VERSION_RE.match(Path(mid).stem)
+            return int(m["num"]) if m else 0
+
+        ordered = sorted(cuts, key=lambda mid: (mid == active, number(mid), mid), reverse=True)
+        view = dict(roots=list(map(str, project.roots)), kit=str(project.kit), revision=uuid.uuid4().hex,
+                    current=active, cuts=[dict(id=k, name=Path(k).name, title=cuts[k]["title"],
+                                               client=cuts[k]["client"]) for k in ordered], clips=clips,
+                    client=cuts[active]["client"] if active else "")
+        cut = cuts.get(active, {})
+        view["groups"] = cut.get("groups", {})
+        classify_clips(clips, cut)
+        view["modified"] = max((resolve_id(mid)[1].stat().st_mtime for mid in seen.values()), default=0)
+        mark_updates(view)
+        project.session = dict(view=view, cuts=cuts, media=frozenset(seen.values()))
+        return view
+
+
 # ---------------------------------------------------------------- HTTP
 class Handler(BaseHTTPRequestHandler):
     server_version = "ReviewPage/1"
+
+    @staticmethod
+    def published(mid):
+        return resolve_id(mid, published=True)
 
     def log_message(self, fmt, *args):
         if os.environ.get("REVIEW_LOG"):
@@ -396,7 +518,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def body_json(self) -> dict:
         n = int(self.headers.get("Content-Length") or 0)
-        if n > 40 * 1024 * 1024:
+        if n < 0 or n > 40 * 1024 * 1024:
             raise ValueError("too large")
         return json.loads(self.rfile.read(n) or b"{}")
 
@@ -454,26 +576,22 @@ class Handler(BaseHTTPRequestHandler):
         q = {k: v[0] for k, v in parse_qs(u.query).items()}
         path = unquote(u.path)
         try:
+            session = _current.get().session
+            view = session["view"]
+            if path == "/api/review":
+                return self.send_json(view if q.get("revision") != view["revision"] else
+                                      {"revision": view["revision"]})
             if path == "/api/timeline":
-                return self.send_json(TIMELINE or {})
-            if path.startswith("/timeline-font/"):
-                font = TIMELINE_FONTS.get(path.split("/")[-1])
-                return self.send_file(font) if font else self.fail(404, "Unknown weight")
-            if path == "/timeline" or (path == "/" and TIMELINE):
-                if not TIMELINE:
-                    return self.fail(404, "No full cut configured")
+                return self.send_json(session["cuts"].get(q.get("id", view["current"]), {}))
+            if path in ("/", "/timeline", "/library", "/index.html", "/ui/index.html"):
                 return self.send_file(UI_DIR / "timeline.html", "text/html; charset=utf-8")
-            if path in ("/", "/library", "/index.html"):
-                return self.send_file(UI_DIR / "index.html", "text/html; charset=utf-8")
-            if path.startswith("/ui/"):
+            if path in ("/ui/draw.js", "/ui/timeline.js", "/ui/timeline.css"):
                 f = (UI_DIR / path[4:]).resolve()
                 if UI_DIR.resolve() not in f.parents or not f.is_file():
                     return self.fail(404, "not found")
                 return self.send_file(f)
-            if path == "/api/library":
-                return self.send_json({"roots": [str(r) for r in ROOTS], "items": scan(), "fps": timeline_fps()})
             if path == "/api/media":
-                root, p, rel = resolve_id(q.get("id", ""))
+                root, p, rel = self.published(q.get("id", ""))
                 info = probe(p)
                 rev = load_review(p)
                 prev = None
@@ -482,10 +600,10 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_json({"id": q["id"], "name": p.name, "rel": rel, "path": str(p),
                                        "info": info, "review": rev, "preview": prev})
             if path == "/api/preview":
-                root, p, _ = resolve_id(q.get("id", ""))
+                root, p, _ = self.published(q.get("id", ""))
                 return self.send_json(start_preview(root, p))
             if path.startswith("/media/"):
-                root, p, _ = resolve_id(path[7:])
+                root, p, _ = self.published(path[7:])
                 info = probe(p)
                 if info["kind"] == "video" and not info.get("playable"):
                     pv = preview_path(root, p)
@@ -494,18 +612,18 @@ class Handler(BaseHTTPRequestHandler):
                     return self.send_file(pv, "video/mp4")
                 return self.send_file(p)
             if path.startswith("/thumb/"):
-                root, p, _ = resolve_id(path[7:])
+                root, p, _ = self.published(path[7:])
                 t = poster(root, p)
                 return self.send_file(t, "image/jpeg", cache=True) if t else self.fail(404, "no poster")
             if path.startswith("/snap/"):
-                root, p, _ = resolve_id(q.get("id", ""))
+                root, p, _ = self.published(q.get("id", ""))
                 f = (snap_dir(p) / Path(path[6:]).name)
-                return self.send_file(f, "image/png") if f.is_file() else self.fail(404, "no snapshot")
+                return self.send_file(f, "image/png") if f.is_file() and not f.is_symlink() else self.fail(404, "no snapshot")
             if path.startswith("/att/"):
                 # an attached file; sandboxed so a page or SVG someone attached can't run here
-                root, p, _ = resolve_id(q.get("id", ""))
+                root, p, _ = self.published(q.get("id", ""))
                 f = files_dir(p) / Path(path[5:]).name
-                if not f.is_file():
+                if not f.is_file() or f.is_symlink():
                     return self.fail(404, "no such attachment")
                 ctype = mimetypes.guess_type(f.name)[0] or "application/octet-stream"
                 if f.suffix.lower() in FONT_EXT:
@@ -521,13 +639,21 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         u = urlparse(self.path)
         path = unquote(u.path)
+        if path == "/api/refresh":
+            if self.headers.get("Origin") and self.headers["Origin"] not in (
+                    f"http://{host}:{self.server.server_port}" for host in ("127.0.0.1", "localhost")):
+                return self.fail(403, "Local review only")
+            try:
+                return self.send_json(refresh())
+            except (OSError, ValueError, KeyError, TypeError, AttributeError, ZeroDivisionError) as exc:
+                return self.fail(400, str(exc))
         if path == "/api/attach":
             return self.attach({k: v[0] for k, v in parse_qs(u.query).items()})
         try:
             data = self.body_json()
             if path == "/api/status" and isinstance(data.get("ids"), list):
                 return self.batch_status(data)
-            root, p, _ = resolve_id(data.get("id", ""))
+            root, p, _ = self.published(data.get("id", ""))
         except (ValueError, json.JSONDecodeError) as e:
             return self.fail(400, str(e))
         with LOCK:
@@ -547,9 +673,10 @@ class Handler(BaseHTTPRequestHandler):
                     "attachments": self.check_attachments(p, c.get("attachments")),
                     "resolved": False, "replies": [],
                 }
-                if TIMELINE and data["id"] == TIMELINE["id"]:
+                cut = _current.get().session["cuts"].get(data["id"])
+                if cut:
                     try:
-                        c["timeline"] = timeline_review.context(TIMELINE, c["frame"])
+                        c["timeline"] = timeline_review.context(cut, c["frame"])
                     except ValueError as err:
                         return self.fail(400, str(err))
                 snap = data.get("snapshot")
@@ -607,7 +734,7 @@ class Handler(BaseHTTPRequestHandler):
         <name>.review/files/ next to the reviewed file and returns what the note should carry.
         The page uploads attachments when the note is sent, then posts the note with them."""
         try:
-            root, p, _ = resolve_id(q.get("id", ""))
+            root, p, _ = self.published(q.get("id", ""))
             n = int(self.headers.get("Content-Length") or -1)
         except ValueError as e:
             return self.fail(400, str(e))
@@ -658,7 +785,7 @@ class Handler(BaseHTTPRequestHandler):
         st = data.get("status")
         if st not in STATUSES:
             return self.fail(400, "bad status")
-        files = [resolve_id(i)[1] for i in data["ids"][:2000]]   # all ids valid, or nothing is written
+        files = [self.published(i)[1] for i in data["ids"][:2000]]   # all ids valid, or nothing is written
         by = str(data.get("author") or "")[:60]
         with LOCK:
             for p in files:
@@ -672,46 +799,6 @@ class Handler(BaseHTTPRequestHandler):
         return self.send_json({"ok": True, "changed": len(files)})
 
 
-def main():
-    global ALLOW_CPU, TIMELINE, TIMELINE_FONTS
-    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("--root", action="append", help="folder to review (repeatable); default project/renders "
-                                                     "and project/blender/previews")
-    ap.add_argument("--timeline", type=Path, help="Full-cut manifest (default timeline.json in a served root)")
-    ap.add_argument("--library-only", action="store_true", help="Start with just the clip library")
-    ap.add_argument("--port", type=int, default=8765)
-    ap.add_argument("--allow-cpu-preview", action="store_true",
-                    help="allow a CPU encoder for previews if the GPU encoder fails")
-    a = ap.parse_args()
-    ALLOW_CPU = a.allow_cpu_preview
-    roots = a.root or [str(FRAMEWORK / "project" / "renders"), str(FRAMEWORK / "project" / "blender" / "previews")]
-    for r in roots:
-        rp = Path(r).expanduser().resolve()
-        if rp.exists():
-            ROOTS.append(rp)
-        else:
-            print(f"skipping missing folder: {rp}", file=sys.stderr)
-    if not ROOTS:
-        sys.exit("no folders to review")
-    if not a.library_only:
-        cfg = a.timeline or next((r / timeline_review.CONFIG for r in ROOTS
-                                  if (r / timeline_review.CONFIG).is_file()), None)
-        if cfg:
-            try:
-                TIMELINE, TIMELINE_FONTS = timeline_review.load(
-                    cfg.resolve(), ROOTS, FRAMEWORK / "style", probe)
-            except (OSError, ValueError, KeyError, TypeError, AttributeError, ZeroDivisionError) as exc:
-                ap.error(f"Check {cfg} ({exc}). Use --library-only to review clips separately.")
-            print(f"Timeline review: {TIMELINE['title']} ({len(TIMELINE['markers'])} markers)")
-    srv = ThreadingHTTPServer(("127.0.0.1", a.port), Handler)
-    print(f"Review page: http://127.0.0.1:{srv.server_port}  ({len(ROOTS)} folder(s))", flush=True)
-    for r in ROOTS:
-        print(f"  {r}", flush=True)
-    try:
-        srv.serve_forever()
-    except KeyboardInterrupt:
-        pass
-
-
 if __name__ == "__main__":
-    main()
+    from review_hub import launch
+    launch()

@@ -3,6 +3,11 @@
 Read [CLAUDE.md](CLAUDE.md) for the shared project rules. Read [animation fundamentals](docs/ANIMATION_FUNDAMENTALS.md)
 explicitly when your host does not expand file imports.
 
+For every review, run `python3 tools/review_server.py --open` in the current kit.
+Keep exports local. Use `python3 tools/review_server.py --publish` once per finished batch,
+with the same review folders. Follow the [review guide](docs/TIMELINE_REVIEW.md).
+The launcher verifies the shared service and registers the project. Never guess ports or start a second server.
+
 Open the appropriate workflow as a text file if your agent has no skill loader.
 
 | Task | Workflow |
@@ -10,7 +15,7 @@ Open the appropriate workflow as a text file if your agent has no skill loader.
 | Study references | [.claude/skills/learn-style/SKILL.md](.claude/skills/learn-style/SKILL.md) |
 | Write or review a list | [On-screen lists](docs/LISTS.md) |
 | Build motion graphics | [.claude/skills/make-mg/SKILL.md](.claude/skills/make-mg/SKILL.md) |
-| Open the branded full-cut review | [docs/TIMELINE_REVIEW.md](docs/TIMELINE_REVIEW.md) |
+| Open or update any review, including a single clip | [One review page](docs/TIMELINE_REVIEW.md) |
 | Apply review notes | [.claude/skills/revise/SKILL.md](.claude/skills/revise/SKILL.md) |
 | Produce 3D shots | [.claude/skills/cinema-shot/SKILL.md](.claude/skills/cinema-shot/SKILL.md) |
 

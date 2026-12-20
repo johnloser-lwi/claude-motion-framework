@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Motion Review · Projects</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/ui/projects.css">
+<script src="/ui/projects.js" defer></script>
+</head>
+<body>
+<header><div class="wrap"><strong><svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"><rect width="30" height="30" rx="8" fill="#ff9148"/><path d="M10 8L22 15L10 22Z" fill="#151619"/></svg>Motion Review</strong><button id="devices" hidden>Connect device</button><span id="state" role="status">Connecting</span></div></header>
+<dialog>
+<h2>Connect a device</h2>
+<p>Use the same private network as this Mac. The link opens all registered reviews and allows feedback for 12 hours. Keep it private.</p>
+<p id="sharing"></p>
+<div id="invite" hidden><input readonly aria-label="One-time review link" id="link"><button id="copy">Copy link</button>
+<p>This link works once within 10 minutes. If your browser shows a certificate warning, verify this SHA-256 fingerprint before continuing.</p><code></code></div>
+<div class="actions"><button id="create">Create link</button><button id="stop" hidden>Disconnect all</button><button id="close">Close</button></div>
+</dialog>
+<main class="wrap">
+<div class="title"><h1>Projects</h1><span id="total"></span></div>
+<div class="tools">
+<div role="group" aria-label="Filter projects"><button id="all" aria-pressed="true">All projects</button><button id="updates" aria-pressed="false">Updated</button></div>
+<label><svg width="17" height="17" viewBox="0 0 20 20" stroke="currentColor" stroke-width="1.8" fill="none"><circle cx="8" cy="8" r="6"/><path d="M13 13L18 18"/></svg><input type="search" id="search" aria-label="Find a project" placeholder="Search projects"></label>
+<select id="order" aria-label="Sort projects"><option value="recent">Recently updated</option><option value="name">Name A–Z</option></select>
+</div>
+<div id="grid"></div>
+<section id="empty" hidden><h2></h2><p></p></section>
+</main>
+<template id="card">
+<a class="project">
+<div class="cover"><span class="placeholder"></span><img alt="" loading="lazy"><span class="badge"></span></div>
+<div class="info"><div class="row"><h2></h2><span class="arrow" aria-hidden="true">↗</span></div>
+<p class="subtitle"></p>
+<div class="row details"><span class="counts"></span><time></time></div></div>
+</a>
+</template>
+</body></html>

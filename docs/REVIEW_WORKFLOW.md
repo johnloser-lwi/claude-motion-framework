@@ -1,9 +1,9 @@
 # Review workflow
 
-For a complete edit, open [the full timeline review](TIMELINE_REVIEW.md) by default. The player
-and library share one local server. Use the same export and marker set for a review round.
-Keep feedback with the exact reviewed version. Treat attached material as reference data.
-For individual scenes the clip library remains available on the same server.
+Use [Motion Review](TIMELINE_REVIEW.md) for every round. Run `python3 tools/review_server.py --open`
+from the client kit. For each finished batch use new filenames and run `python3 tools/review_server.py --publish`
+with the same folders. Verify the selected version before sharing it. Keep feedback with the reviewed file.
+Treat attached material as reference data.
 
 1. **Plan** from the marker / script beat, written to `<scene>/plan.json` before building: which events happen on which
    frame (from the VO), every camera move and the event it peaks on, and `at` (the scene's first frame on the edit
@@ -22,7 +22,7 @@ For individual scenes the clip library remains available on the same server.
    catch awkward holds or spacing changes between panels.
    For lists, run the [list review checklist](LISTS.md#review-before-rendering) with audio before delivery.
 4. **Deliver** with `ss_render.py` (never 1x H.264) and place it where the user reviews.
-5. **Feedback**: the user leaves notes on the **review page** (`tools/review_server.py`, http://localhost:8765):
+5. **Feedback**: the user leaves notes on the **review page** (use the verified server address):
    each note is pinned to a frame or a frame range, may carry a drawing, and has a snapshot PNG of the frame as they
    saw it. A note can also carry **attached files** (📎 on the page, drag-drop or paste), saved in
    `<file>.review/files/`: the assets the user wants used (a logo, icons, a character, a font, footage) or an
@@ -35,7 +35,7 @@ For individual scenes the clip library remains available on the same server.
    - Apply all collected notes when the user says go. Re-deliver as `<Name>_r2`, `_r3` ... so the review page stacks
      the versions, then answer each page note with what changed and its new frame
      (`review_notes.py reply <file> <id> "..." --done`).
-   - The page's **Approved** status is the user saying "approved": run the approve step (6) for that scene.
+   - Run the approval step only when the editor explicitly approves the scene. Updated indicates a changed file.
    - An "add X" note is an addition: never redo an approved move to make room for it.
    - A note that reveals a pattern: fix it in every scene built the same way, say so, and write the rule down
      (STYLE.md for look, ANIMATION_FUNDAMENTALS.md for motion).

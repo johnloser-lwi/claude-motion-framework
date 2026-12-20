@@ -1,11 +1,15 @@
 /* Full cut playback, color-coded regions and server-backed frame comments. */
 "use strict";
+const projectPath=location.pathname.match(/^\/p\/[a-f0-9]+\//)?.[0]||"/";
+const local=path=>projectPath+path.slice(1);
 const $ = id => document.getElementById(id);
 const video = $("cut"), ink = $("ink");
 const colors = { Green:"#1c9362", Purple:"#9950bf", Yellow:"#e5a313", Pink:"#ec5897",
                  Blue:"#308bea", Red:"#dc3939", Cyan:"#009ebb", Orange:"#ef8937" };
-const groups = { Green:"Chapters", Purple:"Layouts", Yellow:"Graphics", Pink:"Highlights", Blue:"B-roll", Red:"Review" };
-const params = new URLSearchParams(location.hash.slice(1));
+const defaultGroups = { Green:"Chapters", Purple:"Layouts", Yellow:"Graphics", Pink:"Highlights", Blue:"B-roll", Red:"Review" };
+const legacyLink=location.hash.match(/^#\/m\/([^?]+)(?:\?(.*))?$/);
+let params = new URLSearchParams(legacyLink ? legacyLink[2] : location.hash.slice(1));
+if (legacyLink) params.set("id",decodeURIComponent(legacyLink[1]));
 let data, fps, current, filter, visible = [], loop = null, comments = [], pending = [], stroke;
 let drawing = false, tool = "pen", pinned = null, busy = false, lastFrame = -1;
 // A region changes the playback limits only. Frame notes always refer to the original cut.
@@ -19,28 +23,12 @@ function error(e) {
   $("error").hidden = false;
 }
 async function api(url, body) {
-  const res = await fetch(url, body && {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(body)});
+  const res = await fetch(local(url), body && {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(body)});
   const value = await res.json();
   if (!res.ok) throw Error(value.error || res.statusText);
   return value;
 }
-function theme() {
-  const root = document.documentElement.style;
-  const {paper, ink, ...accents} = data.colors;
-  const luminance = hex => [1,3,5].map(i => parseInt(hex.slice(i,i+2),16)/255)
-    .map(v => v <= .04045 ? v/12.92 : ((v+.055)/1.055)**2.4)
-    .reduce((s,v,i) => s + v*[.2126,.7152,.0722][i], 0);
-  if (paper && ink) {
-    const [low,high] = [paper,ink].map(luminance).sort((a,b)=>a-b);
-    if ((high+.05)/(low+.05) >= 4.5) Object.assign(accents, {paper,ink});
-  }
-  for (const [key,val] of Object.entries(accents)) root.setProperty("--"+key,val);
-  for (const weight of data.fonts) {
-    const face = new FontFace("KitReview", "url(/timeline-font/"+weight+")", {weight});
-    document.fonts.add(face);
-    face.load().catch(()=>error(Error("Check the local review font at weight "+weight)));
-  }
-}
+let groups;
 function tc(f) {
   const [n,d,origin] = data.timebase;
   let v = origin+f;
@@ -70,8 +58,9 @@ function dot(color) {
   return el;
 }
 function remember() {
-  const hash = new URLSearchParams({f:frame(),color:filter});
+  const hash = new URLSearchParams({id:data.id,f:frame(),color:filter||"All"});
   if (region) hash.set("region",data.markers.indexOf(region));
+  positions.set(data.id,hash);
   if (location.hash!=="#"+hash) history.replaceState(null,"","#"+hash);
 }
 function stopLoop() { loop=null; $("loop").setAttribute("aria-pressed","false"); }
@@ -112,11 +101,11 @@ function syncRange(f) {
   rail.value=pos;
   rail.setAttribute("aria-valuetext","Frame "+(pos+1)+" of "+region.duration+", "+tc(region.frame+pos));
   $("position").textContent=(pos+1)+" / "+region.duration+" f";
-  $("play").textContent=!video.paused?"Pause":pos===region.duration-1?"Replay":"Play";
+  $("play").textContent=reverse||!video.paused?"Pause":pos===region.duration-1?"Replay":"Play";
 }
 function seek(f) {
   if (!canMove()) return;
-  drawMode(false); stopLoop(); video.pause();
+  drawMode(false); stopLoop(); pausePlayback();
   const target=Math.min(region?last(region):data.frames-1,Math.max(region?region.frame:0,f));
   video.currentTime=(target+.22)/fps;
   update(true);
@@ -126,9 +115,61 @@ function jump(f,m=find(f)) {
   if (region) setRegion(m);
   seek(f);
 }
+// Chrome has no negative playback rate. Seek by elapsed time, skipping
+// intermediate frames when decoding takes longer than a frame.
+let reverse=null;
+function stopReverse(){
+  if(!reverse)return;
+  reverse=null;
+  $("direction").hidden=true;
+  syncRange(frame());
+  if(!video.seeking)remember();
+}
+function pausePlayback(){
+  stopReverse();
+  video.pause();
+}
+function shuttle(key){
+  if(key==="k"){
+    pausePlayback();
+    video.defaultPlaybackRate=video.playbackRate=1;
+    $("speed").value="1";
+    return;
+  }
+  if(busy||stroke||pending.length||!video.videoWidth)return;
+  drawMode(false);
+  if(key==="j"){
+    const rate=Math.min(8,reverse?reverse.rate*2:1);
+    video.pause();
+    video.defaultPlaybackRate=video.playbackRate=1;
+    $("speed").value="1";
+    reverse={from:frame(),start:performance.now(),rate};
+    $("direction").hidden=false;
+    $("direction").textContent="◀ Reverse "+rate+"×";
+    syncRange(frame());
+    return;
+  }
+  const rate=reverse||video.paused?1:Math.min(8,video.playbackRate*2);
+  stopReverse();
+  video.defaultPlaybackRate=video.playbackRate=rate;
+  $("speed").value=String(rate);
+  if(region&&frame()>=last(region))video.currentTime=(region.frame+.22)/fps;
+  video.play().catch(error);
+}
+function reverseTick(){
+  if(video.seeking)return;
+  const range=loop||region, first=range?.frame??0;
+  let target=reverse.from-Math.floor((performance.now()-reverse.start)*fps*reverse.rate/1000);
+  if(loop&&target<first)target=last(loop)-(first-target-1)%loop.duration;
+  const end=target<=first&&!loop;
+  target=Math.max(first,target);
+  if(target!==frame())video.currentTime=(target+.22)/fps;
+  if(end)stopReverse();
+}
+
 function togglePlay() {
   if (!canMove()) return;
-  if (!video.paused) return video.pause();
+  if (reverse||!video.paused) return pausePlayback();
   if (region && frame()>=last(region)) video.currentTime=(region.frame+.22)/fps;
   video.play().catch(error);
 }
@@ -151,7 +192,7 @@ function prepareRange() {
     if (region) seek(region.frame+rail.valueAsNumber);
     syncRange(frame());
   };
-  rail.onpointerdown=()=>{if (canMove()) video.pause()};
+  rail.onpointerdown=()=>{if (canMove()) pausePlayback()};
   $("play").onclick=togglePlay;
   video.onclick=()=>{if(region) togglePlay()};
   $("sound").onclick=()=>{video.muted=!video.muted};
@@ -191,6 +232,12 @@ function select(key) {
   update(true); if(video.readyState) remember();
 }
 function step(direction) {
+  if(data.clip) {
+    const list=filteredClips(), i=list.indexOf(stackFor(data.id));
+    const next=i<0?(direction>0?list[0]:list.at(-1)):list[i+direction];
+    if(next)openItem(next.versions[0].id);
+    return;
+  }
   const t=frame();
   const i=visible.indexOf(current);
   const m=i!==-1?visible[i+direction]:direction>0?visible.find(c=>c.frame>t):visible.findLast(c=>c.frame<t);
@@ -201,6 +248,11 @@ function update(force=false) {
   if (lastFrame===f && !force) return;
   lastFrame=f;
   $("clock").textContent="TC "+tc(f);
+  if(data.clip) {
+    $("clock").textContent=data.image?"Still":"Clip "+tc(f);
+    if(video.paused) paint();
+    return;
+  }
   $("loop").disabled=!cue;
   if (cue!==current || force) {
     current=cue;
@@ -217,16 +269,17 @@ function update(force=false) {
   if (video.paused) paint();
 }
 function enforceRange() {
-  if (video.seeking) return;
+  if (reverse||video.seeking) return;
   const f=frame();
   if (loop && f>last(loop)) video.currentTime=(loop.frame+.22)/fps;
   else if (region && (f>last(region) || (!loop && f===last(region)))) {
-    video.pause();
+    pausePlayback();
     if (f>last(region)) video.currentTime=(last(region)+.22)/fps;
   } else if (region && f<region.frame) video.currentTime=(region.frame+.22)/fps;
 }
 function tick() {
-  if (!video.paused && !video.seeking) {
+  if(reverse)reverseTick();
+  else if (data && !loading && !video.paused && !video.seeking) {
     enforceRange();
     update();
   }
@@ -239,7 +292,7 @@ function paint() {
 }
 function drawMode(on) {
   if (!on && pending.length) return;
-  if (on) {video.pause();stopLoop();}
+  if (on) {pausePlayback();stopLoop();}
   drawing=on;
   $("stage").classList.toggle("drawing",on);
   $("toolbar").hidden=!on;video.controls=!on&&!region;
@@ -276,8 +329,8 @@ function prepareDrawing() {
 }
 const attachments=[];
 function addFiles(list) {
-  if (busy || !list?.length) return;
-  video.pause();
+  if (!data || loading || busy || !list?.length) return;
+  pausePlayback();
   for (const file of list) {
     if (file.size>2*1024**3 || attachments.length>=50) {
       error(Error("Maximum 50 files per note and 2 GB per file."));
@@ -296,21 +349,22 @@ function addFiles(list) {
 async function upload() {
   for(const item of attachments){
     if (item.uploaded) continue;
-    const res=await fetch("/api/attach?"+new URLSearchParams({id:data.id,name:item.file.name}),{method:"POST",body:item.file});
+    const res=await fetch(local("/api/attach?")+new URLSearchParams({id:data.id,name:item.file.name}),{method:"POST",body:item.file});
     if (!res.ok) throw Error("Could not attach "+item.file.name);
     item.uploaded=await res.json();
   }
   return attachments.map(a=>a.uploaded);
 }
 async function changeNote(c,update) {
+  const id=data.id;
   try {
     const response=await api("/api/update",{id:data.id,cid:c.id,author:localStorage.getItem("review.name")||"Reviewer",...update});
-    renderNotes(response.review);
+    if(data.id===id) renderNotes(response.review);
   } catch(err) {error(err)}
 }
 function replyTo(c,row) {
   if (row.querySelector("form")) return;
-  video.pause();
+  pausePlayback();
   const form=document.createElement("form"), input=document.createElement("input");
   form.className="replyForm"; input.required=true; input.placeholder="Reply to this note";
   const send=button("Reply",null); send.type="submit";
@@ -332,7 +386,7 @@ function renderNotes(rev) {
     actions.append(button("Reply",()=>replyTo(c,row)),button(c.resolved?"Reopen":"Resolve",()=>changeNote(c,{resolved:!c.resolved})));
     for(const att of c.attachments||[]){
       const a=document.createElement("a");
-      a.href="/att/"+encodeURIComponent(att.file.split("/").pop())+"?"+new URLSearchParams({id:data.id,dl:"1"});
+      a.href=local("/att/")+encodeURIComponent(att.file.split("/").pop())+"?"+new URLSearchParams({id:data.id,dl:"1"});
       a.textContent=att.name; a.download=att.name;actions.append(a);
     }
     for(const reply of c.replies||[]){
@@ -341,7 +395,7 @@ function renderNotes(rev) {
     if (c.resolved) {const done=document.createElement("span");done.textContent="Resolved"; row.append(done);}
     if(c.snapshot) {
       const snap=document.createElement("a");
-      snap.href="/snap/"+encodeURIComponent(c.snapshot.split("/").pop())+"?id="+encodeURIComponent(data.id);
+      snap.href=local("/snap/")+encodeURIComponent(c.snapshot.split("/").pop())+"?id="+encodeURIComponent(data.id);
       snap.target="_blank";snap.rel="noopener";snap.textContent="Snapshot";
       actions.append(snap);
     }
@@ -353,14 +407,14 @@ async function save(e) {
   e.preventDefault();
   const text=$("note").value.trim();
   if(busy || (!text&&!pending.length&&!attachments.length)) return;
-  if(video.seeking||video.readyState<2) return error(Error("Wait for the selected frame to load."));
-  video.pause();
+  if(!data.image && (video.seeking||video.readyState<2)) return error(Error("Wait for the selected frame to load."));
+  pausePlayback();
   const f=frame();
   if (pending.length && pinned!==f) return error(Error("The drawing belongs to "+tc(pinned)+". Return to that frame first."));
   busy=true;$("save").disabled=true;$("note").disabled=true;
   try {
     const snap=document.createElement("canvas");snap.width=ink.width;snap.height=ink.height;
-    const ctx=snap.getContext("2d");ctx.drawImage(video,0,0,snap.width,snap.height);
+    const ctx=snap.getContext("2d");ctx.drawImage(data.image?$("still"):video,0,0,snap.width,snap.height);
     drawShapes(ctx,snap.width,snap.height,pending,false);
     const comment={text,frame:f,time:f/fps,author:localStorage.getItem("review.name")||"Reviewer",drawing:pending};
     comment.attachments=await upload();
@@ -373,7 +427,7 @@ async function save(e) {
 // One-time transfer from a browser-only player. No other tab or origin is queried.
 async function importNotes(file) {
   if (!file || busy) return;
-  video.pause();
+  pausePlayback();
   busy=true;
   $("save").disabled=$("import").disabled=true;
   $("error").hidden=true;
@@ -405,71 +459,291 @@ async function importNotes(file) {
 }
 function download() {
   const link=document.createElement("a");
-  link.href=URL.createObjectURL(new Blob([JSON.stringify({cut:data.title,fps:data.fps,frames:data.frames,comments},null,2)],{type:"application/json"}));
-  link.download="timeline-notes.json";link.click();setTimeout(()=>URL.revokeObjectURL(link.href),2000);
+  link.href=URL.createObjectURL(new Blob([JSON.stringify({id:data.id,cut:data.title,fps:data.fps,frames:data.frames,comments},null,2)],{type:"application/json"}));
+  link.download=data.id.split("/").pop().split(":").pop()+"-notes.json";link.click();setTimeout(()=>URL.revokeObjectURL(link.href),2000);
+}
+let catalog, loading=false, syncing=false;
+const positions=new Map(), modes=new Map();
+const stackFor=id=>catalog.clips.find(s=>s.versions.some(v=>v.id===id));
+const isCut=id=>catalog.cuts.some(c=>c.id===id);
+const dirty=()=>busy||stroke||pending.length||attachments.length||$("note").value.trim()||$("saved").querySelector("form");
+let clipFilter="All";
+function clipFilters(){
+  const nav=document.querySelector("nav");
+  const keys=["All","Updated",...new Set(catalog.clips.map(s=>s.color||"Uncategorized"))];
+  if(!keys.includes(clipFilter))clipFilter="All";
+  nav.replaceChildren();
+  for(const key of keys){
+    const count=catalog.clips.filter(s=>matchesClip(s,key)).length;
+    const name=key==="All"||key==="Updated"?key:catalog.groups?.[key]||defaultGroups[key]||key;
+    const b=button(name+" "+count,()=>{
+      clipFilter=key;
+      for(const item of nav.children)item.setAttribute("aria-pressed",item===b);
+      clipRows();
+    });
+    if(key!=="All")b.prepend(dot(key==="Updated"?"#ffbf66":key));
+    b.setAttribute("aria-pressed",key===clipFilter);
+    nav.append(b);
+  }
+  clipRows();
+}
+function matchesClip(s,key){
+  return key==="All"||(key==="Updated"?s.updated:(s.color||"Uncategorized")===key);
+}
+const filteredClips=()=>catalog.clips.filter(s=>matchesClip(s,clipFilter)&&(s.folder+"/"+s.name).toLowerCase().includes($("search").value.trim().toLowerCase()));
+function clipRows(){
+  const box=$("markers");
+  box.replaceChildren();
+  const active=stackFor(data.id);
+  for(const s of filteredClips()){
+    const chosen=s===active;
+    const row=button((s.folder?s.folder+" / ":"")+s.name,()=>openItem(chosen?data.id:s.versions[0].id));
+    const label=document.createElement("span");
+    label.className="clipName";label.textContent=row.textContent;
+    row.replaceChildren(dot(s.color||"Uncategorized"),label);
+    row.title=catalog.groups?.[s.color]||defaultGroups[s.color]||s.color||"Uncategorized";
+    if(s.updated){
+      const badge=document.createElement("span");
+      badge.className="updated";badge.textContent="Updated";row.append(badge);
+    }
+    const count=document.createElement("time");
+    count.textContent=s.versions.length===1?"1 version":s.versions.length+" versions";
+    row.append(count);row.setAttribute("aria-current",chosen);box.append(row);
+  }
+  if(!box.children.length)box.textContent="No matching clips.";
+}
+function controls(){
+  const clip=data?.clip, id=data?.id;
+  $("timelineMode").disabled=!catalog.current||loading;
+  $("clipMode").disabled=!catalog.clips.length||loading;
+  $("timelineMode").setAttribute("aria-pressed",!!id&&!clip);
+  $("clipMode").setAttribute("aria-pressed",!!clip);
+  const versions=clip?stackFor(id)?.versions||[]:catalog.cuts;
+  $("version").replaceChildren(...versions.map((v,i)=>new Option(v.name+(i===0?" · Latest":"")+(v.updated?" · Updated":""),v.id)));
+  $("version").value=id||"";
+  $("version").disabled=loading||!versions.length;
+  $("latest").hidden=!versions.length||versions[0].id===id;
+  $("latest").disabled=loading;
+  $("latest").onclick=()=>openItem(versions[0].id);
+  $("updated").hidden=!versions.find(v=>v.id===id)?.updated;
+  if(clip)clipFilters();
+}
+async function syncCatalog(manual=false){
+  if(syncing||loading)return;
+  if(manual)$("error").hidden=true;
+  syncing=true;
+  try{
+    const next=manual?await api("/api/refresh",{}):await api("/api/review?revision="+(catalog?.revision||""));
+    if(!next.cuts||loading)return;
+    const first=!catalog;
+    if(data&&!next.cuts.some(c=>c.id===data.id)&&!next.clips.some(s=>s.versions.some(v=>v.id===data.id))){
+      error(Error("The active file was removed. Restore the reviewed version before continuing."));
+      return;
+    }
+    catalog=next;
+    controls();
+    if(data){
+      $("notice").textContent="Review updated. Your selection is unchanged.";
+      return;
+    }
+    const requested=first&&params.get("id");
+    if(requested&&!isCut(requested)&&!stackFor(requested)){
+      error(Error("The linked round is unavailable. Choose a mode to open another version."));
+      return;
+    }
+    const id=requested||catalog.current||catalog.clips[0]?.versions[0].id;
+    if(id)await openItem(id,true);
+    else $("notice").textContent="Waiting for a cut or clip. Refresh after adding media.";
+  }finally{syncing=false}
+}
+async function openItem(id,initial=false){
+  if(loading||!id)return;
+  if(data?.id===id){controls();return}
+  if(dirty()){
+    controls();error(Error("Save or clear your draft, drawing, files or reply before switching."));return;
+  }
+  if(!isCut(id)&&!stackFor(id)){
+    error(Error("This version is unavailable. Select another cut or clip."));return;
+  }
+  loading=true;controls();
+  $("error").hidden=true;
+  if(data){pausePlayback();remember()}
+  const layout=document.querySelector(".layout");
+  layout.inert=true;
+  try{
+    const query="?id="+encodeURIComponent(id);
+    const media=await api("/api/media"+query);
+    let preview=media.preview;
+    const deadline=Date.now()+300000;
+    while(preview&&preview.state!=="ready"){
+      if(Date.now()>deadline)throw Error("Preview is still processing. Try this version again later.");
+      if(preview.state==="failed")throw Error(preview.error||"Preview failed");
+      $("notice").textContent="Preparing preview · "+Math.round(100*(preview.progress||0))+"%";
+      await new Promise(resolve=>setTimeout(resolve,700));
+      preview=await api("/api/preview"+query);
+    }
+    const image=media.info.kind==="image";
+    const next=isCut(id)?await api("/api/timeline"+query):{
+      client:catalog.client,id,title:media.name,clip:true,image,markers:[],groups:{},
+      frames:image?1:media.info.frames,fps:image?"1":media.info.fps_exact,
+      timebase:[Math.round(media.info.fps||1),0,0]
+    };
+    if(!next.id||!next.frames||!next.fps)throw Error("Check the selected media and refresh.");
+    const targetParams=initial?params:positions.get(id)||new URLSearchParams();
+    video.onpause=video.onseeked=video.onloadedmetadata=video.onloadeddata=video.onerror=null;
+    video.removeAttribute("src");video.load();
+    const still=$("still");
+    still.onload=still.onerror=null;still.removeAttribute("src");
+    data=next;params=targetParams;
+    modes.set(!!data.clip,id);
+    const [n,d=1]=data.fps.split("/").map(Number);fps=n/d;
+    groups={...defaultGroups,...data.groups};
+    current=pinned=null;lastFrame=-1;visible=[];comments=[];filter="All";
+    stopLoop();setRegion(null);drawMode(false);
+    $("notice").textContent="";
+    $("title").textContent=data.title;document.title=data.title+" • Review";
+    $("client").textContent=data.client||"Motion review";
+    $("spec").textContent=image?"Still":Number(fps.toFixed(3))+" fps";
+    $("saved").replaceChildren();$("count").textContent="";
+    $("save").disabled=$("import").disabled=true;
+    $("scope").hidden=$("loop").hidden=$("import").hidden=!!data.clip;
+    $("search").hidden=!data.clip;
+    const nav=document.querySelector("nav");
+    nav.replaceChildren();nav.hidden=false;
+    nav.setAttribute("aria-label",data.clip?"Filter clips by category or updates":"Filter by marker");
+    for(const key of ["category","heading","description"])$(key).hidden=!!data.clip;
+    for(const key of ["back","ahead","speed"])$(key).disabled=image;
+    document.querySelector("footer").textContent=data.clip?"Arrow keys switch clips. Choose Version to revisit an earlier render.":"Arrow keys jump between cues. Comma and period step one frame. Use the marker slider for precise scrubbing.";
+    $("shortcuts").hidden=image;
+    if(!data.clip)filters();
+    still.hidden=!image;video.hidden=image;
+    layout.hidden=false;
+    const ready=(width,height)=>{
+      const aspect=width/height;
+      video.style.aspectRatio=String(aspect);
+      $("player").style.maxWidth=(aspect*66)+"vh";
+      ink.width=Math.min(1920,width);ink.height=Math.round(ink.width/aspect);
+      renderNotes(media.review);
+      const target=Number(params.get("f"));
+      const marker=data.markers[params.get("region")];
+      if(contains(marker,target))setRegion(marker);
+      if(!image&&Number.isInteger(target)&&target>0)seek(target);
+      update(true);remember();
+    };
+    const enable=()=>{$("save").disabled=$("import").disabled=busy;update(true)};
+    const failed=()=>error(Error("This version could not be played. Check the local media."));
+    if(image){
+      still.onload=()=>{ready(still.naturalWidth,still.naturalHeight);enable()};
+      still.onerror=failed;still.src=local("/media/")+encodeURIComponent(id);
+    }else{
+      video.onloadedmetadata=()=>ready(video.videoWidth,video.videoHeight);
+      video.onloadeddata=enable;video.onerror=failed;
+      video.onpause=video.onseeked=()=>{enforceRange();update(true);if(!reverse&&!video.seeking)remember()};
+      video.defaultPlaybackRate=video.playbackRate=Number($("speed").value);
+      video.src=local("/media/")+encodeURIComponent(id);video.preload="auto";
+    }
+  }catch(err){$("notice").textContent="";error(err)}
+  finally{loading=false;layout.inert=false;controls()}
 }
 async function init() {
-  if (location.hash.startsWith("#/")) {location.replace("/library"+location.hash);return}
-  data=await api("/api/timeline");
-  if(!data.id) throw Error("No timeline configured for this server.");
-  const [n,d=1]=data.fps.split("/").map(Number); fps=n/d;
-  theme();Object.assign(groups,data.groups);
-  $("title").textContent=data.title;document.title=data.title+" • Timeline review";
-  $("client").textContent=data.client||"Timeline review";
-  $("spec").textContent="Full cut  /  "+Number(fps.toFixed(3))+" fps";
-  const mediaURL="/api/media?id="+encodeURIComponent(data.id);
-  const media=await api(mediaURL);
-  filters();prepareDrawing();prepareRange();
-  video.onloadedmetadata=()=>{
-    const aspect=video.videoWidth/video.videoHeight;
-    video.style.aspectRatio=String(aspect);
-    $("player").style.maxWidth=(aspect*66)+"vh";
-    ink.width=Math.min(1920,video.videoWidth);ink.height=Math.round(ink.width/aspect);
-    renderNotes(media.review);
-    const target=Number(params.get("f"));
-    const savedMarker=data.markers[params.get("region")];
-    if (contains(savedMarker,target)) setRegion(savedMarker);
-    if (Number.isInteger(target) && target>0) seek(target);
+  prepareDrawing();prepareRange();
+  window.addEventListener("hashchange",()=>{
+    const link=new URLSearchParams(location.hash.slice(1));
+    if(!catalog||!link.has("id"))return;
+    if(loading||dirty()){
+      if(data)remember();
+      error(Error("Finish the current review action before opening a link."));return;
+    }
+    if(data?.id===link.get("id")){
+      setRegion(null);
+      const target=Number(link.get("f")||0);
+      const marker=data.markers[link.get("region")];
+      if(contains(marker,target))setRegion(marker);
+      if(Number.isInteger(target))seek(target);
+    }else{
+      params=link;openItem(link.get("id"),true);
+    }
+  });
+  for(const select of document.querySelectorAll("select"))select.addEventListener("change",()=>select.blur());
+  $("refresh").hidden=location.protocol==="https:";
+  $("refresh").onclick=()=>syncCatalog(true).catch(error);
+  $("timelineMode").onclick=()=>{
+    if(region){$("full").click();return}
+    openItem(isCut(modes.get(false))?modes.get(false):catalog.current);
   };
-  video.onloadeddata=()=>{$("save").disabled=$("import").disabled=busy;update(true)};
-  video.onerror=()=>error(Error("The cut could not be played. Check the local MP4."));
-  video.onpause=video.onseeked=()=>{enforceRange();update(true);if(!video.seeking)remember()};
+  $("clipMode").onclick=()=>openItem(stackFor(modes.get(true))?modes.get(true):catalog.clips[0]?.versions[0].id);
+  $("version").onchange=e=>openItem(e.target.value);
+  $("search").oninput=clipRows;
+  video.onratechange=()=>{
+    const rate=String(video.playbackRate);
+    if([...$("speed").options].some(o=>o.value===rate))$("speed").value=rate;
+  };
+  $("speed").onchange=()=>{stopReverse();video.defaultPlaybackRate=video.playbackRate=Number($("speed").value)};
   video.ontimeupdate=()=>{if(!video.paused)enforceRange()};
-  video.onplay=()=>{if(pending.length)video.pause();else drawMode(false);syncRange(frame())};
+  video.onplay=()=>{if(video.paused)return;stopReverse();if(pending.length)pausePlayback();else drawMode(false);syncRange(frame())};
   video.onended=()=>{if(loop){video.currentTime=(loop.frame+.22)/fps;video.play().catch(error)}};
-  video.src="/media/"+encodeURIComponent(data.id);video.preload="auto";
   $("prev").onclick=()=>step(-1);$("next").onclick=()=>step(1);
   $("ahead").onclick=()=>seek(frame()+1);$("back").onclick=()=>seek(frame()-1);
   $("loop").onclick=()=>{
+    stopReverse();
     if(loop) return stopLoop();
     if(!current||!canMove()) return;
     drawMode(false);loop=current;$("loop").setAttribute("aria-pressed",true);
     video.currentTime=(loop.frame+.22)/fps;video.play().catch(error);
   };
-  $("attach").onclick=()=>{video.pause();$("files").click()};
+  $("attach").onclick=()=>{pausePlayback();$("files").click()};
   $("files").onchange=()=>{addFiles($("files").files);$("files").value=""};
   document.addEventListener("paste",e=>{if (e.clipboardData.files.length) {e.preventDefault();addFiles(e.clipboardData.files)}});
   document.addEventListener("dragover",e=>e.preventDefault());
   document.addEventListener("drop",e=>{e.preventDefault();addFiles(e.dataTransfer.files)});
-  $("note").onfocus=()=>video.pause();
-  $("import").onclick=()=>{video.pause();$("legacy").click()};
+  $("note").onfocus=()=>pausePlayback();
+  $("import").onclick=()=>{pausePlayback();$("legacy").click()};
   $("legacy").onchange=()=>{importNotes($("legacy").files[0]);$("legacy").value=""};
   $("feedback").onsubmit=save;$("download").onclick=download;
+  let holdingK=false;
+  document.addEventListener("keyup",e=>{if(e.key.toLowerCase()==="k")holdingK=false});
+  window.addEventListener("blur",()=>{holdingK=false});
   document.addEventListener("keydown",e=>{
-    if (region && e.code==="Space" && !e.target.closest("textarea,video,input:not([type=range]),form,article") && !e.metaKey && !e.ctrlKey && !e.altKey) {
+    if(!data||loading)return;
+    const key=e.key.toLowerCase();
+    if(!data.image&&["j","k","l"].includes(key)&&!e.metaKey&&!e.ctrlKey&&!e.altKey&&!e.isComposing&&
+       !e.target.closest("textarea,input:not([type=range]),[contenteditable],select")){
+      e.preventDefault();
+      if(e.repeat)return;
+      if(key==="k")holdingK=true;
+      if(holdingK&&key!=="k"){
+        if(!busy&&!stroke&&!pending.length&&video.videoWidth){
+          pausePlayback();drawMode(false);
+          const bounds=loop||region;
+          const target=Math.min(bounds?last(bounds):data.frames-1,
+                                Math.max(bounds?.frame??0,frame()+(key==="j"?-5:5)));
+          video.currentTime=(target+.22)/fps;
+          update(true);
+        }
+      }else shuttle(key);
+      return;
+    }
+    if (region && e.code==="Space" && !e.target.closest("textarea,video,select,input:not([type=range]),form,article") && !e.metaKey && !e.ctrlKey && !e.altKey) {
       e.preventDefault();if (!e.repeat) togglePlay();return;
     }
-    if (e.target===rail && (e.key==="," || e.key===".")) {
+    if ((e.target===rail||e.target===video) && (e.key==="," || e.key===".")) {
       e.preventDefault();seek(frame()+(e.key==="."?1:-1));return;
     }
-    if(e.target.closest("textarea,input,video") || e.metaKey || e.ctrlKey || e.altKey) return;
+    if(e.target.closest("textarea,input,video,select") || e.metaKey || e.ctrlKey || e.altKey) return;
     const act={ArrowLeft:"prev",ArrowRight:"next",",":"back",".":"ahead",d:"draw"}[e.key];
     if(act){e.preventDefault();$(act).click()}
   });
-  window.addEventListener("focus",()=>{if(!busy&&!$("saved").querySelector("form"))api(mediaURL).then(m=>{
-    if(!busy&&!$("saved").querySelector("form"))renderNotes(m.review);
-  }).catch(error)});
-  window.addEventListener("beforeunload",e=>{if(busy||pending.length||attachments.length||$("note").value.trim()||$("saved").querySelector("form")){e.preventDefault();e.returnValue=""}});
+  window.addEventListener("focus",async ()=>{
+    if(!data||loading||dirty())return;
+    const id=data.id;
+    try {
+      const m=await api("/api/media?id="+encodeURIComponent(id));
+      if(data.id===id&&!loading&&!dirty())renderNotes(m.review);
+    } catch(err){error(err)}
+  });
+  window.addEventListener("beforeunload",e=>{if(dirty()){e.preventDefault();e.returnValue=""}});
+  await syncCatalog();
+  setInterval(()=>syncCatalog().catch(error),2000);
   requestAnimationFrame(tick);
 }
 init().catch(error);

@@ -6,13 +6,14 @@ description: Handle the user's review notes on MG scenes in this framework (from
 # Revise
 
 ## Collect
-- For a complete edit follow [the full timeline review guide](../../../docs/TIMELINE_REVIEW.md).
+- Follow [the single review workflow](../../../docs/TIMELINE_REVIEW.md) for clips and cuts.
+  Clip frames are local to the render. For timeline feedback, use the original round’s marker map.
   Match each note to its exact cut, edit timecode and cue offset. Verify the current scene start
   before converting a note to a scene frame. Check the film directly for notes in gaps or imported
   text notes without snapshots. Use the same review roots as the server.
 - Notes from the review page: `python3 tools/review_notes.py` lists every open note (file, frame or range, who,
   text) with a snapshot PNG of that frame plus the reviewer's drawing. Read each snapshot: an arrow or circle is
-  often the whole note. Files marked Approved there count as approved (see Approve).
+  often the whole note. Only explicit editor approval counts. Updated identifies changed media.
 - **Attached files** (listed under a note as `attached <kind>: <path>`): open every one (pictures with Read, a
   font by setting a sample in it, a clip with `tools/study_motion.py` or a contact sheet). Each is either an
   **asset to use** ("use this logo") or an **example** ("make it look like this"); the note says which, else ask.
@@ -38,7 +39,8 @@ For list notes, [review the full passage](../../../docs/LISTS.md) before proposi
   a "why" field); otherwise the checker holds the approved camera exactly.
 - Update plan.json if events moved. Re-run `python3 tools/check_scene.py <scene>` until PASS, look at the frames the
   note was about, re-deliver under a new round name (`<Name>_r2`, `_r3` ...) so the editor doesn't play a cached
-  file and the review page stacks it on the old version.
+  file. Run `python3 tools/review_server.py --publish` with the same project folders. Check the new ID and that Version still opens the
+  reviewed round. A changed clip requires a new cut export before it appears in Full timeline.
 - Answer each review-page note: `python3 tools/review_notes.py reply <file> <id> "Fixed in r3: card lands on f 129"
   --done` (file = the version the note was left on).
 - Report per scene: what changed, check result.

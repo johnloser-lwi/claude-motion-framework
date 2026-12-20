@@ -1,0 +1,13 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Motion Review · Connect</title>
+<style>body{background:#141618;color:#eee;font:16px system-ui;max-width:32rem;margin:15vh auto;padding:24px}h1{color:#ff9148}</style>
+<h1>Motion Review</h1><p id="message">Connecting to the Mac…</p>
+<script>
+(async()=>{
+  const ticket=new URLSearchParams(location.hash.slice(1)).get("pair");
+  history.replaceState(null,"","/");
+  const response=ticket?await fetch("/api/pair",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({ticket})}):await fetch("/api/projects");
+  if(response.ok)location.replace("/projects");
+  else document.getElementById("message").textContent="Open a fresh link from Connect device on the Mac dashboard.";
+})().catch(()=>document.getElementById("message").textContent="The Mac is unavailable. Check the network and try again.");
+</script></html>

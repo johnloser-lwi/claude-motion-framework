@@ -1,14 +1,17 @@
 :root {
-  --paper: #f9fafb;
-  --ink: #1e2630;
-  --accent: #598ce0;
-  --secondary: #425ca4;
+  color-scheme: dark;
+  --paper: #141618;
+  --surface: #202326;
+  --active: var(--accent);
+  --ink: #e2e5e7;
+  --accent: #ff9148;
+  --secondary: #ff9148;
   --line: color-mix(in srgb, var(--ink) 19%, var(--paper));
   --sub: color-mix(in srgb, var(--ink) 74%, var(--paper));
   --highlight: color-mix(in srgb, var(--accent) 21%, var(--paper));
 }
 * { box-sizing: border-box }
-body { margin: 0; background: var(--paper); color: var(--ink); font: 14px/1.5 KitReview, system-ui, sans-serif }
+body { margin: 0; background: var(--paper); color: var(--ink); font: 14px/1.5 system-ui, sans-serif }
 main { margin: auto; padding: 3vw; max-width: 1720px }
 header, nav, .control, .transport { display: flex; align-items: center; gap: 10px }
 header, .transport { justify-content: space-between; padding-bottom: 20px }
@@ -18,14 +21,13 @@ h1,h2 { margin: 0; font-weight: 600; line-height: 1.22; letter-spacing: -.035em;
 h1 { font-size: clamp(25px,2.5vw,38px) }
 h2 { font-size: 23px; margin: 6px 0 }
 small,label { color: var(--sub); letter-spacing: .135em; font-weight: 600; font-size: 11px; text-transform: uppercase }
-#client::before { content: ""; display: inline-block; width: 7px; height: 12px; margin: 0 17px 0 3px; transform: skew(-30deg); background: var(--secondary); box-shadow: 10px 0 var(--accent) }
 .layout { display: grid; grid-template-columns: minmax(0,1.85fr) minmax(335px,1fr); gap: 2.5vw }
 video { width: 100%; background: #151515; display: block; max-height: 66vh; aspect-ratio: 16/9 }
 a { font-size: 13px; color: inherit; text-underline-offset: 3px; text-decoration-color: var(--accent) }
 button { font: inherit; color: inherit; cursor: pointer; border: 1px solid var(--line); padding: 6px 10px; background: transparent; border-radius: 5px }
 button:disabled { opacity: .5; cursor: default }
 button:hover, #markers button[aria-current=true] { background: var(--highlight) }
-button[aria-pressed=true], #save { background: var(--ink); color: var(--paper) }
+button[aria-pressed=true], #save { background: var(--active); color: var(--paper) }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px }
 .control, nav { gap: 7px; flex-wrap: wrap; font-size: 12px }
 .control a { margin-left: auto }
@@ -80,14 +82,14 @@ footer { font-size: 12px; color: var(--sub); margin-top: 15px }
 #player:fullscreen #regionBar { padding:14px 22px }
 #regionBar { display:flex; align-items:center; gap:12px; padding:14px 0 10px; border-bottom:1px solid var(--line) }
 #regionBar button { font-size:12px; padding:6px 9px }
-#play { min-width:68px; background:var(--ink); color:var(--paper) }
+#play { min-width:68px; background:var(--active); color:var(--paper) }
 #sound { min-width:66px }
 #expand { font-size:17px!important; line-height:1.1 }
 #position { font-size:12px; text-align:right; font-variant-numeric:tabular-nums }
 #rail { position:relative; flex:1; display:flex; align-items:center; min-width:60px; height:30px }
-#scrub { width:100%; min-width:0; margin:0; height:26px; accent-color:var(--ink); cursor:ew-resize; touch-action:none }
+#scrub { width:100%; min-width:0; margin:0; height:26px; accent-color:var(--active); cursor:ew-resize; touch-action:none }
 #pins { position:absolute; inset:0 8px; pointer-events:none }
-#pins span { position:absolute; top:0; width:5px; height:5px; transform:translateX(-50%); border-radius:50%; background:var(--secondary) }
+#pins span { position:absolute; top:0; width:5px; height:5px; transform:translateX(-50%); border-radius:50%; background:color-mix(in srgb, var(--secondary) 40%, white) }
 #player.scoped video { cursor:pointer }
 @media (max-width:1160px) {
   .transport { display:grid; grid-template-columns:auto 1fr auto }
@@ -101,3 +103,31 @@ footer { font-size: 12px; color: var(--sub); margin-top: 15px }
   .transport { gap:7px }
   .transport > button { padding:6px 7px }
 }
+
+.switcher { border-block:1px solid var(--line); padding:12px 0; margin-bottom:18px; gap:10px }
+.modes { display:flex; gap:3px; background:var(--highlight); padding:3px; border-radius:7px }
+.modes button { border:0; font-weight:600 }
+.switcher label { margin-left:10px }
+select, #search { font:inherit; color:var(--ink); background:var(--surface); border:1px solid var(--line); border-radius:5px; padding:7px; max-width:100% }
+#version { flex:1; min-width:140px; max-width:min(430px,100%) }
+.updated { color:var(--accent); font-size:12px; font-weight:600 }
+#markers .clipName { flex:1; min-width:0 }
+#markers i { flex:none }
+#search:not([hidden]) { margin-bottom:12px }
+#search { width:100%; margin-bottom:12px; font-size:14px }
+#search:not([hidden]) ~ #markers button { justify-content:space-between }
+#still { width:100%; display:block }
+#notice:not(:empty), #error { margin-bottom:14px; font-size:14px }
+@media(max-width:580px) {
+  .modes { width:100% }
+  .modes button { flex:1 }
+  .switcher label { margin:0 }
+  #version { flex-basis:70% }
+  .transport:has(#scope[hidden]) { display:flex; flex-wrap:wrap }
+}
+
+textarea, .replyForm input { background-color:var(--surface) }
+#direction { color:var(--active) }
+
+.projects { display:inline-block; text-decoration:none; color:var(--active); font-size:13px; margin:0 14px 6px 0 }
+.projects:hover { text-decoration:underline }

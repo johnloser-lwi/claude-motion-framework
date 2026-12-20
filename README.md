@@ -170,36 +170,16 @@ Drag it into your edit. Or, if Claude is connected to DaVinci Resolve, say **"Pu
 
 ## 9. Give notes
 
-Ask your agent to **open the review page**. For a complete edit, the default is a full video with the
-client’s fonts and colors. Choose **Marker region** to scrub a single marker frame by frame or **Full timeline**
-to continue watching the whole cut from the same spot. Arrow keys step frames on the slider or jump between cues elsewhere.
-Comma and period step one frame. Pause, click **Draw**, mark the frame and click **Save note**. You can
-attach files, reply and resolve notes in that same view. Everything saves beside the video on your computer.
+Ask your agent to **open the review page** in your project. Motion Review has one dark dashboard for every kit on this Mac. Search by project or client, filter to **Updated**, or sort by name. **All projects** opens the dashboard without closing a review.
 
-The [full timeline guide](docs/TIMELINE_REVIEW.md) covers setup, branding and checks. One local server
-runs both views. Open **Clip library** to compare individual versions. It opens automatically when only
-individual clips are available.
+For quick access, install the Mac launcher once with `python3 tools/review_server.py --install-app`.
+Search Spotlight for **Motion Review**. To review on another device, open **Connect device** on the Mac dashboard and create a private link. [See pairing and project access](docs/TIMELINE_REVIEW.md#another-device).
 
-### In the clip library
-
-- Press **play**, or step **one frame** at a time with the arrow keys. Pause where something is wrong.
-- Click **Draw** and circle it, point an arrow at it, or scribble on it.
-- Type a short note ("too slow here", "start in the middle") and press **Comment**. The note is pinned to that
-  exact frame. To note a stretch of time, press **I** at its start and **O** at its end first.
-- **Show what you mean with files.** Click **📎 Attach**, drag files onto the comments, or paste a screenshot
-  (Command + V): the logo to use, the icons, a character, a font, a photo, a clip whose movement you like. Say in the
-  note what each one is for, for example "use this logo instead" or "make the chart look like this picture". Click
-  an attached file to see it big.
-- Mark each video **Changes needed** or **Approved** at the top. To mark many at once, click **Select** on the
-  main page (or Cmd-click / Shift-click the cards), then pick the status in the bar at the bottom.
-- **Sort** (top right of the main page) puts the clips in order by **Name** (the usual one; Shot 2 comes before
-  Shot 10), by **Timeline position** (where each one sits in your edit, shown as ⏱ on the card), or **Newest
-  first**. The page remembers your choice.
-- **Next ›** and **‹ Prev** at the top (or the **]** and **[** keys) go through the clips of the tab you came from,
-  in the order you sorted them, so you never have to go back to the main page. A refresh keeps you on the same tab,
-  clip and frame.
-- Videos play with the edit's own sound (voice-over and music) under them, so you can check the timing by ear.
-  Want one silent? Say **"Render it without sound."**
+- **Full timeline** plays the current cut. Select a marker, then **Marker region** to scrub or loop just that passage. Choose **Speed** to slow down a reveal or speed through a section. Return to **Full timeline** at the same frame.
+- **Clips** opens individual renders. Filter by marker color or **Updated** to see the most recent batch of new or changed media. Search for a scene and choose a row. Switch back to the timeline to resume the cut. With only individual renders, the same page starts in Clips.
+- **J** plays backward silently, **K** pauses on the current frame and resets speed, and **L** plays forward. Hold **K** and tap **J** or **L** for five frames backward or forward. Comma and period step one frame. Tap the same direction without K again to double speed up to 8×. Switching direction starts at 1×. These keys respect marker boundaries and loops. Reverse playback uses frame seeks and may skip frames on demanding footage.
+- **Version** reopens an earlier round with its own notes. **Open latest** returns to the current round. New exports appear after the agent [refreshes the review](docs/TIMELINE_REVIEW.md). Your selection stays put.
+- Pause and step with comma or period. Use **Draw**, **Attach files** or paste an image, then **Save note**. Reply or resolve notes. Save drafts before switching. Feedback stays beside the reviewed file.
 
 Then:
 

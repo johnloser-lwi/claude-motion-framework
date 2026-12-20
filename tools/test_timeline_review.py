@@ -5,7 +5,7 @@ import unittest
 from fractions import Fraction
 from pathlib import Path
 
-from timeline_review import brand, context, load, normalize, timebase, timecode
+from timeline_review import context, load, normalize, timebase, timecode
 
 
 class TimelineTests(unittest.TestCase):
@@ -62,17 +62,90 @@ class TimelineTests(unittest.TestCase):
                     self.read()
                 self.data[k] = orig
 
-    def test_local_tokens(self):
-        (self.style / "style.css").write_text(
-            ':root{--ink:#112233;--ground:#fffafa;--text:var(--ink);--accent:#123456}'
-            '@font-face{font-family:Example;src:url("fonts/Body.ttf");font-weight:400}')
-        (self.style / "fonts/Body.ttf").touch()
-        values, fonts = brand(self.style, {"accent":"#321321"})
-        self.assertEqual(values["ink"], "#112233")
-        self.assertEqual(values["accent"], "#321321")
-        self.assertEqual(fonts["400"].name, "Body.ttf")
-        with self.assertRaises(ValueError):
-            brand(self.style, {"fonts":{"400":"../style.css"}})
+    def test_standard_theme(self):
+        self.data["brand"] = {"accent": "#000000", "fonts": {"400": "missing.ttf"}}
+        cut = self.read()
+        self.assertNotIn("colors", cut)
+        self.assertNotIn("fonts", cut)
+
+    def test_session_refresh_and_history(self):
+        from unittest.mock import patch
+        import review_server as server
+        info = dict(fps_exact="24000/1001", frames=1439, codec="h264", playable=True)
+        with server.project_scope(server.Project(self.root, [self.root])) as project, \
+                patch.object(server, "probe", return_value=info):
+            (self.root / "Intro_r2.mov").touch()
+            (self.root / "Intro_r10.mov").touch()
+            first = server.refresh()
+            self.assertIsNone(first["current"])
+            intro = next(x for x in first["clips"] if x["name"] == "Intro")
+            self.assertEqual([v["name"] for v in intro["versions"]], ["Intro_r10.mov", "Intro_r2.mov"])
+            (self.root / "episode_r1.timeline.json").write_text(json.dumps(self.data))
+            self.data["video"] = "episode_r2.mp4"
+            self.data["markers"][0]["name"] = "New opening"
+            (self.root / self.data["video"]).touch()
+            self.file.write_text(json.dumps(self.data))
+            second = server.refresh()
+            self.assertNotEqual(first["revision"], second["revision"])
+            self.assertEqual(second["current"], "0:episode_r2.mp4")
+            self.assertEqual(len(second["cuts"]), 2)
+            self.assertEqual(len(second["clips"]), 1)
+            cuts = project.session["cuts"]
+            self.assertEqual(context(cuts["0:episode_r1.mp4"], 0)["cue"], "Opening")
+            self.assertEqual(context(cuts["0:episode_r2.mp4"], 0)["cue"], "New opening")
+            self.file.write_text("{")
+            with self.assertRaises(ValueError):
+                server.refresh()
+            self.assertIs(project.session["view"], second)
+
+    def test_categories_and_last_batch(self):
+        from unittest.mock import patch
+        import review_server as server
+        info = dict(fps_exact="24000/1001", frames=1439, codec="h264", playable=True)
+        self.file.write_text(json.dumps(self.data))
+        (self.root / "Opening_r1.mov").touch()
+        (self.root / "Other_r1.mov").touch()
+        (self.root / "clip-categories.json").write_text('{"Other":"Purple"}')
+        with server.project_scope(server.Project(self.root, [self.root])) as project, \
+                patch.object(server, "probe", return_value=info):
+            first = server.refresh()
+            self.assertFalse(any(c["updated"] for c in first["clips"]))
+            self.assertEqual({c["name"]: c["color"] for c in first["clips"]},
+                             {"Opening": "Green", "Other": "Purple"})
+            (self.root / "Opening_r2.mov").touch()
+            for _ in range(2):
+                clips = {c["name"]: c for c in server.refresh()["clips"]}
+                self.assertTrue(clips["Opening"]["updated"])
+                self.assertFalse(clips["Other"]["updated"])
+                self.assertEqual([v["updated"] for v in clips["Opening"]["versions"]], [True, False])
+            (self.root / "Other_r2.mov").touch()
+            clips = {c["name"]: c for c in server.refresh()["clips"]}
+            self.assertFalse(clips["Opening"]["updated"])
+            self.assertTrue(clips["Other"]["updated"])
+
+    def test_publish_preserves_previous_round(self):
+        from unittest.mock import patch
+        import timeline_review
+        import review_server
+        self.file.write_text(json.dumps(self.data))
+        video = self.root / "episode_r2.mp4"
+        video.touch()
+        markers = self.root / "markers.json"
+        markers.write_text("[]")
+        args = ["timeline_review.py", str(video), str(markers), "--fps", "24000/1001",
+                "--frames", "1439", "--start-timecode", "01:00:00:00"]
+        info = dict(fps_exact="24000/1001", frames=1439, codec="h264", playable=True)
+        with patch("sys.argv", args), patch.object(review_server, "FRAMEWORK", self.root), \
+                patch.object(review_server, "probe", return_value=info), patch("builtins.print"):
+            timeline_review.main()
+            archive = self.root / "episode_r1.timeline.json"
+            self.assertEqual(json.loads(archive.read_text()), self.data)
+            published = self.file.read_bytes()
+            self.assertEqual((self.root / "episode_r2.timeline.json").read_bytes(), published)
+            markers.write_text(json.dumps(self.data["markers"]))
+            with self.assertRaises(ValueError):
+                timeline_review.main()
+            self.assertEqual(self.file.read_bytes(), published)
 
 
 if __name__ == "__main__":

@@ -6,6 +6,7 @@ import csv
 import json
 import os
 import re
+import tempfile
 from fractions import Fraction
 from pathlib import Path
 
@@ -72,54 +73,6 @@ def normalize(rows, frame_count):
     return sorted(out, key=lambda item: item["frame"])
 
 
-def brand(style, overrides):
-    """Use the kit's root tokens and local typefaces without loading its scene CSS."""
-    sheet = style / "style.css"
-    css = re.sub(r"/\*.*?\*/", "", sheet.read_text() if sheet.exists() else "", flags=re.S)
-    root = "\n".join(re.findall(r":root\s*\{([^{}]*)\}", css))
-    props = dict(re.findall(r"--([\w-]+)\s*:\s*([^;}]+)", root))
-    def color(key):
-        val = props.get(key, "").strip()
-        for _ in range(8):
-            alias = re.fullmatch(r"var\(--([\w-]+)\)", val)
-            if not alias:
-                break
-            val = props.get(alias[1], "").strip()
-        return val if re.fullmatch(r"#[0-9a-fA-F]{6}", val) else None
-    palette = {}
-    for dest, keys in {"paper": ("paper", "ground"), "ink": ("ink", "text"),
-                       "accent": ("accent", "primary"), "secondary": ("primary", "accent")}.items():
-        val = overrides.get(dest) or next((color(k) for k in keys if color(k)), None)
-        if val:
-            if not re.fullmatch(r"#[0-9a-fA-F]{6}", val):
-                raise ValueError(f"Use a six-digit hex color for {dest}")
-            palette[dest] = val
-    fonts = {}
-    if "fonts" in overrides:
-        fonts = overrides["fonts"]
-    else:
-        family = None
-        for face in re.findall(r"@font-face\s*\{([^{}]*)\}", css):
-            if re.search(r"font-style:\s*italic", face):
-                continue
-            src = re.search(r"""url\(\s*['"]?(?:\./)?fonts/([^)'"]+)""", face)
-            fam = re.search(r"font-family:\s*([^;]+)", face)
-            weight = re.search(r"font-weight:\s*([1-9]00)", face)
-            if src and fam and (style / "fonts" / src[1]).is_file():
-                family = family or fam[1]
-                if fam[1] == family:
-                    fonts.setdefault(weight[1] if weight else "400", src[1])
-    files = {}
-    folder = (style / "fonts").resolve()
-    for weight, name in fonts.items():
-        p = (folder / name).resolve()
-        if (not re.fullmatch(r"[1-9]00", weight) or folder not in p.parents or
-                p.suffix.lower() not in (".woff2", ".woff", ".ttf", ".otf") or not p.is_file()):
-            raise ValueError(f"Invalid local review font for weight {weight}")
-        files[weight] = p
-    return palette, files
-
-
 def load(config, roots, style, probe):
     data = json.loads(config.read_text(encoding="utf-8-sig"))
     path = (config.parent / data["video"]).resolve()
@@ -135,15 +88,14 @@ def load(config, roots, style, probe):
     if "frames" in data and integer(data["frames"]) != info["frames"]:
         raise ValueError("Cut length differs from the marker export")
     base = timebase(data.get("startTimecode", "00:00:00:00"), fps)
-    colors, fonts = brand(style, data.get("brand", {}))
     groups = data.get("groups", {})
     if not isinstance(groups, dict) or not all(isinstance(s, str) for s in groups.values()):
         raise ValueError("groups must map marker colors to display names")
     manifest = dict(id=f"{ri}:{path.relative_to(roots[ri])}", client=str(data.get("client", "")),
                     title=str(data.get("title") or path.stem), fps=str(fps), frames=info["frames"],
-                    timebase=base, colors=colors, fonts=list(fonts), groups=groups,
+                    timebase=base, groups=groups,
                     markers=normalize(data["markers"], info["frames"]))
-    return manifest, fonts
+    return manifest, {}
 
 
 def context(manifest, frame):
@@ -171,13 +123,31 @@ def main():
     path = a.video.resolve()
     target = path.parent / CONFIG
     old = json.loads(target.read_text()) if target.exists() else {}
-    config = {k: old[k] for k in ("brand", "groups") if k in old}
+    config = {k: old[k] for k in ("groups",) if k in old}
     config.update(video=path.name, title=a.title or path.stem, client=a.client, fps=a.fps,
                   frames=a.frames, startTimecode=a.start_timecode, markers=normalize(rows, a.frames))
-    tmp = target.with_suffix(".json.tmp")
-    tmp.write_text(json.dumps(config, ensure_ascii=False, indent=2) + "\n")
+    # Freeze each cut beside its media, including pre-upgrade timeline.json.
+    with tempfile.NamedTemporaryFile(dir=target.parent, suffix=".tmp", mode="w",
+                                     encoding="utf-8", delete=False) as out:
+        tmp = Path(out.name)
+        json.dump(config, out, ensure_ascii=False, indent=2)
+        out.write("\n")
     try:
         load(tmp, [target.parent], review_server.FRAMEWORK / "style", review_server.probe)
+        for item in (old, config):
+            if not item:
+                continue
+            movie = Path(item["video"])
+            if movie.name != str(movie):
+                raise ValueError("Keep the cut and timeline.json together before publishing")
+            archive = target.parent / (movie.stem + ".timeline.json")
+            if archive.exists():
+                if json.loads(archive.read_text()) != item:
+                    raise ValueError(f"Preserve {archive.name}. Use a new round name.")
+            else:
+                with archive.open("x", encoding="utf-8") as f:
+                    json.dump(item, f, ensure_ascii=False, indent=2)
+                    f.write("\n")
         os.replace(tmp, target)
     finally:
         tmp.unlink(missing_ok=True)

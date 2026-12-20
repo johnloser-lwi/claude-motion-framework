@@ -12,14 +12,23 @@
 <body>
 <main>
   <header>
-    <div><small id="client"></small><h1 id="title">Timeline review</h1></div>
-    <div class="control"><small id="spec"></small><a href="/library">Clip library ↗</a></div>
+    <div><a class="projects" href="/projects" target="_blank" rel="noopener">‹ All projects</a><small id="client"></small><h1 id="title">Timeline review</h1></div>
+    <div class="control"><small id="spec"></small><button id="refresh">Refresh</button></div>
   </header>
+  <div class="switcher control">
+    <div role="group" aria-label="Review mode" class="modes">
+      <button id="timelineMode">Full timeline</button><button id="clipMode">Clips</button>
+    </div>
+    <label for="version">Version</label><select id="version"></select>
+    <button id="latest" hidden>Open latest</button>
+    <strong class="updated" id="updated" hidden>Updated</strong>
+  </div>
+  <div id="notice" role="status"></div>
   <div role="alert" id="error" hidden></div>
-  <div class="layout">
+  <div class="layout" hidden>
     <section>
       <div id="player">
-        <div id="stage"><video id="cut" controls playsinline preload="metadata"></video><canvas id="ink" aria-label="Draw on the paused frame"></canvas></div>
+        <div id="stage"><video id="cut" controls playsinline preload="metadata"></video><img id="still" alt="Review still" hidden><canvas id="ink" aria-label="Draw on the paused frame"></canvas></div>
         <div id="regionBar" hidden>
           <button id="play">Play</button>
           <div id="rail">
@@ -42,7 +51,7 @@
       <div class="transport">
         <button id="prev">← Previous</button>
         <div id="scope" role="group" aria-label="Playback range">
-          <button id="full" aria-pressed="true">Full timeline</button>
+          <button id="full" aria-pressed="true">Entire cut</button>
           <button id="region" aria-pressed="false" disabled>Marker region</button>
         </div>
         <time id="clock" title="Resolve timecode"></time>
@@ -52,6 +61,13 @@
       <h2 id="heading"></h2>
       <p id="description"></p>
       <div class="control">
+        <strong id="direction" role="status" hidden></strong>
+        <label for="speed">Speed</label>
+        <select id="speed">
+          <option value="0.25">0.25×</option><option value="0.5">0.5×</option><option value="0.75">0.75×</option>
+          <option value="1" selected>1×</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option>
+          <option value="2">2×</option><option value="4">4×</option><option value="8">8×</option>
+        </select>
         <button id="back">−1 frame</button>
         <button id="ahead">+1 frame</button>
         <button id="loop" aria-pressed="false">Loop cue</button>
@@ -59,6 +75,7 @@
         <button id="attach">Attach files</button>
         <input type="file" hidden multiple id="files">
       </div>
+      <div id="shortcuts" class="control" style="margin-top:10px;color:var(--sub)">J reverse · K pause · L forward · Tap again for 2×, 4× or 8× · Hold K + J / L for ±5 frames</div>
       <form id="feedback">
         <label for="note">Frame note</label>
         <div class="control" id="uploads"></div>
@@ -74,6 +91,7 @@
       <div id="saved"></div>
     </section>
     <aside>
+      <input id="search" type="search" placeholder="Find a clip or still" aria-label="Find a clip or still" hidden>
       <nav aria-label="Filter by marker"></nav>
       <div id="markers"></div>
       <footer>Arrow keys jump between cues. Comma and period step one frame. In a marker region, drag the slider or use its arrow keys for frame control.</footer>
