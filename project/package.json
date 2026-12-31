@@ -4,13 +4,15 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "test": "python3 ../tools/setup.py --verify",
+    "check": "python3 ../tools/check_scene.py"
   },
   "keywords": [],
   "author": "",
   "license": "ISC",
   "type": "commonjs",
   "dependencies": {
-    "hyperframes": "0.9.69"
+    "gsap": "3.15.1",
+    "hyperframes": "0.10.46"
   }
 }

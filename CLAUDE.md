@@ -28,8 +28,8 @@ something on their machine is missing, say what it is in one plain sentence and 
 
 ## Start of every session
 
-1. **Set yourself up silently if needed.** If `project/node_modules` is missing, run the Setup below first. If node
-   (22+), ffmpeg/ffprobe or python3 is missing, tell the user in plain words and ask before installing (Homebrew).
+1. **Check the kit before working.** Follow [setup](docs/SETUP.md) on a fresh copy, missing dependencies or a
+   requested upgrade. Use the local tools in a working client kit. Keep its tested versions between sessions.
 2. Read `docs/BLOODSHOT.md` for tool selection. For existing scenes use their engine guide
    (`docs/HYPERFRAMES_TECHNICAL.md` for HTML or `docs/BLENDER_TECHNICAL.md` for Blender).
 3. Look at `style/STYLE.md`:
@@ -51,7 +51,7 @@ The user's phrases (from README.md) map to:
 - "This one is approved." / "looks good" about a scene -> revise skill: `tools/check_scene.py <scene> --approve`.
 - Anything they tell you about the style in chat (sizes, colours, what they add in their edit) -> save it to
   `references/notes.md` and use it. Set size and rate in scene.json. For HTML only, if not 2560x1440 / 29.97, set `--W/--H` in style.css,
-  the viewport meta + root data-width/height + html data-fps in project/_starter/index.html, pass `--fps` to
+   the viewport meta + root data-width/height + html data-fps in project/_starter/index.html, pass `--fps` to
   ss_render.py. If they never said, ask once before the first MG.
 - "The style is approved." -> write the date into style/STYLE.md ("Approved by the user on"), then build with it.
 - "Make an animation called X, N seconds ... the word ... at about 1 second" -> convert seconds/timecodes to frames
@@ -80,15 +80,12 @@ The user's phrases (from README.md) map to:
   reference picture + shot brief first, one still approved before any full render.
 - They will name reference pictures by plain names ("the icon list picture"): match to the files in references/.
 
-## Setup (you run it; once per kit copy)
+## Setup
 
-```bash
-cd project && npm install                      # hyperframes 0.9.69 (pinned)
-python3 -m venv ../.venv && ../.venv/bin/pip install -r ../tools/requirements.txt   # style tools
-# speech engine for the edit study (ask first): ../.venv/bin/pip install -r ../tools/requirements-speech.txt
-```
-Needs node 22+, ffmpeg/ffprobe, Chrome (HyperFrames downloads its own on first render).
-3D builds also need Blender 4.2+ (`/Applications/Blender.app`); ask before installing it.
+Follow [the common setup instructions](docs/SETUP.md). From the root of a **new kit** run
+`python3 tools/setup.py` to resolve the latest stable tools, test the local renderer and lock the working versions.
+For a **handoff** run `python3 tools/setup.py --restore`. To retest installed tools use `python3 tools/setup.py --verify`.
+For agents without Claude hooks, [AGENTS.md](AGENTS.md) lists the equivalent steps.
 
 ## Make a scene
 
@@ -97,9 +94,8 @@ Start with [Bloodshot](docs/BLOODSHOT.md). The following commands apply only to 
 ```bash
 cd project
 ./mk.sh my_scene                    # from _starter, engine + style copied into my_scene/assets/
-npx hyperframes check my_scene
-python3 ../tools/check_scene.py my_scene     # rule check: PASS before showing or rendering
-npx hyperframes render my_scene -q draft -o /tmp/my_scene.mp4     # layout check only
+python3 ../tools/check_scene.py my_scene     # includes local HyperFrames checks at transitions
+./node_modules/.bin/hyperframes render my_scene -q draft -f 30000/1001 -o /tmp/my_scene.mp4
 python3 ss_render.py my_scene MyScene                             # delivery: renders/MyScene.mov (2x SS, ProRes 4444)
 ./sync.sh                           # after editing engine/ or style/
 ```
@@ -117,7 +113,8 @@ python3 ss_render.py my_scene MyScene                             # delivery: re
 - Rendering: GPU available = never the CPU (Cycles device GPU, GPU denoise). Blender finals render from the saved .blend
   with several Blender processes at once (render_parallel.py); every file encoded with Rec.709 tags.
 - Collect review notes and restate them; apply on the user's go. Add, never redo, approved moves.
-- Pin versions (hyperframes 0.9.69, gsap 3.15.0). No stock downloads, font installs or system changes without asking.
+- Resolve latest stable versions at setup and preserve the tested locks for delivery. Ask before stock downloads,
+  font installs or system changes.
 - Write new look rules to `style/STYLE.md`, style motion rules to STYLE.md (checkable values to
   `style/checks.json`), edit rules (patterns, pacing, sync, text kinds, sound) to STYLE.md + `style/edit.json`,
   rules for every style to `docs/ANIMATION_FUNDAMENTALS.md`.

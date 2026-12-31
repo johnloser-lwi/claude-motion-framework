@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en" data-fps="24">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=320, height=180">
+  <title>Render check</title>
+  <script src="assets/engine/gsap.min.js"></script>
+  <script src="assets/engine/core.js"></script>
+  <style>
+    html,body { margin:0; background: transparent }
+    #root { position:relative; width:320px; height:180px; overflow:hidden }
+    #bar { position:absolute; top:58px; left:40px; width:112px; height:64px; background:#123345;
+           color:white; text-align:center; font: bold 28px/64px sans-serif }
+  </style>
+</head>
+<body>
+  <div id="root" data-composition-id="main" data-start="0" data-duration="2" data-width="320" data-height="180">
+    <div id="bar">24 fps</div>
+  </div>
+  <script>
+    const tl = gsap.timeline({paused:true});
+    tl.to("#bar", { x:128, ease:"none", duration:K.f(48) }, 0);
+    window.__timelines = {main:tl};
+    tl.seek(0);
+  </script>
+</body>
+</html>

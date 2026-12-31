@@ -1,7 +1,7 @@
 # HyperFrames technical guide
 
-HyperFrames (pinned **0.9.69**) renders an HTML page with a seekable GSAP (pinned **3.15.0**) timeline to video,
-frame-exact and repeatable.
+HyperFrames renders a local HTML page with a seekable GSAP timeline. [Setup](SETUP.md) selects current stable
+releases and tests them. The kit's `project/package.json` and lockfile record its actual renderer versions.
 
 Trade-offs to state when proposing it: the result is a flat clip (no keyframe tweaks in the NLE), plugins can only be
 imitated, and every change goes through code.
@@ -12,7 +12,7 @@ imitated, and every change goes through code.
 engine/        core.js (global K) + base.css. Style-neutral. Shared by every style.
 style/         the learned style pack (tokens, fonts, eases, PNGs). See STYLE_LEARNING.md.
 project/
-  package.json   hyperframes pinned (npm install once)
+  package.json   HyperFrames and GSAP versions selected by tools/setup.py
   _template/     hyperframes.json
   _starter/      index.html that every new scene starts from
   mk.sh NAME     new scene folder; copies engine/ -> assets/engine, style/ -> assets/style
@@ -32,7 +32,7 @@ A scene only sees its own `assets/` copy: after editing `engine/` or `style/`, r
 <html lang="en" data-fps="29.97">
 <head>
   <meta name="viewport" content="width=2560, height=1440" />
-  <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/gsap.min.js"></script>
+  <script src="assets/engine/gsap.min.js"></script>
   <link rel="stylesheet" href="assets/engine/base.css" />
   <link rel="stylesheet" href="assets/style/style.css" />
   <script src="assets/engine/core.js"></script>
@@ -85,8 +85,13 @@ A scene only sees its own `assets/` copy: after editing `engine/` or `style/`, r
 ## 4. Check
 
 ```bash
-cd project && npx hyperframes check <scene>
+python3 tools/check_scene.py project/my_scene
 ```
+The checker runs the local CLI with `check --at-transitions --json`, verifies browser sampling and compares the
+page duration in frames to the edit plan. Inspect any warnings and any text the contrast pass could not sample.
+For a detailed report run `./node_modules/.bin/hyperframes check my_scene --at-transitions` inside `project/`.
+After syncing assets, run the checker again.
+
 | Finding | Fix |
 |---|---|
 | `media_missing_id` | add `id` to the `<video>` |
@@ -97,7 +102,7 @@ cd project && npx hyperframes check <scene>
 | `first_frame_empty` (warning) | fine when the scene rises in from the background |
 
 Look at frames, not just the check:
-- Draft: `npx hyperframes render <scene> -q draft -o /tmp/x.mp4`.
+- Draft from `project/` at the edit's actual frame rate, e.g. `./node_modules/.bin/hyperframes render my_scene -q draft -f 24 -o /tmp/x.mp4`.
 - Exact frames: `ffmpeg -i X.mov -vf "select=eq(n\,30)+eq(n\,119),scale=960:-2,tile=1x2" -frames:v 1 out.png`.
 - Check the first frame of each reveal, the frames the user flagged, and the last frame.
 - macOS Homebrew ffmpeg may lack drawtext: label frames with PIL. libx264 needs even sizes.

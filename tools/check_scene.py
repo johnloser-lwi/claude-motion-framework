@@ -35,6 +35,49 @@ def load(p, default=None):
         return json.load(stream)
 
 
+def hyperframes():
+    """Use the same local CLI for checks and delivery, regardless of the host agent."""
+    deps = load(os.path.join(PROJECT, "package.json"))["dependencies"]
+    modules = os.path.join(PROJECT, "node_modules")
+    for pkg in ("hyperframes", "gsap"):
+        installed = load(os.path.join(modules, pkg, "package.json"), {}).get("version")
+        if installed != deps[pkg]:
+            raise RuntimeError(f"{pkg} requires {deps[pkg]}, found {installed or 'no install'}. "
+                               "Follow the setup guide in docs/SETUP.md.")
+    return os.path.join(modules, ".bin", "hyperframes")
+
+
+def check_hyperframes(d):
+    try:
+        r = subprocess.run([hyperframes(), "check", d, "--at-transitions", "--json"],
+                           cwd=PROJECT, capture_output=True, text=True)
+    except (OSError, RuntimeError) as exc:
+        return False, str(exc)
+    try:
+        report = json.loads(r.stdout)
+    except ValueError:
+        return False, (r.stdout or r.stderr or "No HyperFrames report")[-900:]
+    layout = report.get("layout", {})
+    samples = len(layout.get("samples", []))
+    contrast = report.get("contrast", {})
+    notes = [f"{samples} layout samples including transitions"]
+    if contrast.get("checked"):
+        notes.append(f"{contrast['passed']}/{contrast['checked']} contrast checks")
+    else:
+        notes.append("no automated contrast samples, verify text visually")
+    if layout.get("transitionSamplesDropped"):
+        notes.append(f"{layout['transitionSamplesDropped']} transition samples skipped")
+    for section in report.values():
+        if isinstance(section, dict):
+            for item in section.get("findings", []):
+                if item.get("severity") in ("warning", "error"):
+                    notes.append(f"{item.get('code')} {item.get('message')}")
+    ok = r.returncode == 0 and report.get("ok") and not report.get("browserSkipped") and samples > 0
+    if not ok and not samples:
+        notes.insert(0, str(report.get("error") or r.stderr[-500:] or "Browser check did not run"))
+    return ok, " | ".join(notes[:9])
+
+
 def kind_of(d):
     if (os.path.isfile(os.path.join(d, "bloodshot.json"))
             or (load(os.path.join(d, "plan.json")) or {}).get("engine") == "bloodshot"):
@@ -53,6 +96,12 @@ def inputs_of(d, kind):
         return bloodshot_scene.inputs(d)
     n = os.path.basename(os.path.normpath(d))
     fs = ["plan.json"] + (["index.html"] if kind == "hf" else [n + ".blend", "build.py", "report.json"])
+    if kind == "hf":
+        # Recheck after sync.sh, package updates or changes to style rules.
+        for base, _, names in os.walk(os.path.join(d, "assets")):
+            fs.extend(os.path.relpath(os.path.join(base, f), d) for f in names if not f.startswith("."))
+        fs += [os.path.relpath(path, d) for path in (os.path.join(ROOT, "style", "checks.json"),
+                                                    os.path.join(PROJECT, "package-lock.json"))]
     return {f: round(os.path.getmtime(os.path.join(d, f)), 3) for f in fs if os.path.exists(os.path.join(d, f))}
 
 
@@ -110,15 +159,16 @@ def main():
     if plan is None:
         perr.append("no plan.json: write the plan first (events from the VO, which event each camera move peaks on)")
     else:
-        if not isinstance(plan.get("length"), int): perr.append("length (frames) missing")
+        if type(plan.get("length")) is not int or plan["length"] < 1: perr.append("length must be a positive frame count")
         ev = plan.get("events")
         if not isinstance(ev, dict) or not ev: perr.append("events missing")
         for c in plan.get("camera", []):
             if c.get("peak_on") not in (ev or {}): perr.append(f"camera move {c.get('name')}: peak_on '{c.get('peak_on')}' is not an event")
             if k == "hf" and not (c.get("target") or c.get("targets")): perr.append(f"camera move {c.get('name')}: target selector missing")
     if k == "bloodshot" and plan:
-        if plan.get("engine") != "bloodshot" or not plan.get("camera"):
-            perr.append("Bloodshot requires engine and camera in plan.json")
+        # "over_aroll": true = a graphic over the speaker's footage: it may hold still, the editor adds the zooms
+        if plan.get("engine") != "bloodshot" or not (plan.get("camera") or plan.get("over_aroll") is True):
+            perr.append("Bloodshot requires engine and camera (or over_aroll) in plan.json")
         if not perr and any(type(f) is not int or not 0 <= f < plan["length"] for f in ev.values()):
             perr.append("event outside cut")
     if perr:
@@ -143,10 +193,10 @@ def main():
             rules[-1]["status"] = "FAIL"
             return finish(d, k, name, rules, None, False)
     elif k == "hf":
-        if os.path.isdir(os.path.join(PROJECT, "node_modules")):
-            r = subprocess.run(["npx", "hyperframes", "check", d], cwd=PROJECT, capture_output=True, text=True)
-            out = (r.stdout + r.stderr).strip()
-            rule("LINT", r.returncode == 0, "hyperframes check clean" if r.returncode == 0 else out[-600:])
+        passed, summary = check_hyperframes(d)
+        rule("LINT", passed, summary)
+        if not passed and rules[-1]["status"] == "FAIL":
+            return finish(d, k, name, rules, None, approve)
         mpath = os.path.join(d, ".measure.json")
         r = subprocess.run(["node", os.path.join(ROOT, "tools", "measure_hf.cjs"), d, mpath, os.path.join(d, "plan.json"),
                             os.path.join(ROOT, "style", "checks.json")], capture_output=True, text=True)
@@ -157,6 +207,9 @@ def main():
         if m["page_errors"]:
             rule("LINT", False, "page errors: " + "; ".join(m["page_errors"])[:400])
         L = m["L"]
+        if L != plan["length"]:
+            rule("PLAN", False, f"plan length {plan['length']} f but the scene is {L} f at {m['FPS']:g} fps")
+            return finish(d, k, name, rules, None, approve)
         tg = lambda c: c.get("targets") or [c["target"]]         # one move may drive several depth layers
         peaks = {}
         for c in plan.get("camera", []):
@@ -202,7 +255,10 @@ def main():
     rule("PEAK", not bad, "; ".join(bad) or f"every move fastest on its event (allowed {tol[0]}..{tol[1]} f after)")
     if k in ("blender", "bloodshot"):
         rule("UNPLANNED", not unplanned, ("camera moves not in the plan: " + ", ".join(unplanned)) if unplanned else "no unplanned camera moves")
-    rule("STILL", not still, (f"{len(still)} still frames, first: {still[:8]}") if still else "every frame moves")
+    if k == "bloodshot" and plan.get("over_aroll") is True:
+        still = []
+    rule("STILL", not still, (f"{len(still)} still frames, first: {still[:8]}") if still else
+         ("over the A-roll: holds allowed" if k == "bloodshot" and plan.get("over_aroll") is True else "every frame moves"))
     rule("SAFE", not unsafe, (f"{len(unsafe)} title-safe violations, first: " + ", ".join(f"{u['el']} f{u['frame']}" for u in unsafe[:5])) if unsafe else "inside title safe on every checked frame")
     appr = load(os.path.join(d, "approved_camera.json"))
     if appr is not None:

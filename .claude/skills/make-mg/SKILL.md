@@ -14,6 +14,9 @@ Work through these steps in order. Don't skip the plan or the check: renders ref
 - No STYLE.md yet = the style isn't learned: say so and offer the learn-style skill. Never build production MGs on the
   placeholder look.
 - If the user named an earlier approved scene as the model, open it and copy its structure.
+- For 2D work use the local tools in [the setup guide](../../../docs/SETUP.md). Match the spoken cue to a
+  measured example from this client's references. Record its clip, frame, visible copy and entrance alongside
+  the storyboard. When no match exists, label the proposed design as new.
 
 ## 2. Plan (plan.json in the scene folder, before any build code)
 - Get the words and their frames (marker + transcript, or the user's timings; convert seconds to frames).
@@ -36,6 +39,8 @@ Work through these steps in order. Don't skip the plan or the check: renders ref
 
 ## 3. Build
 - Bloodshot (default including parallax) uses `project/<scene>/scene.json`. Run `python3 tools/bloodshot_scene.py project/<scene>`.
+  See-through or fading color on a card needs `over`, and graphics over the speaker's footage use `"over_aroll": true`
+  ([color and transparency](../../../docs/BLOODSHOT.md#color-and-transparency)).
 - HyperFrames: `cd project && ./mk.sh <scene>` (copies the starter page and plan), edit `index.html` with style tokens only.
 - Blender: `project/blender/<scene>/build.py` with `blender/mg3d.py`, run `Blender -b --python build.py`.
 - Put each event at its plan frame and each move's peak on its event (`K.span(..., peakF)`, `s.move(name, peak, ...)`).
@@ -48,7 +53,7 @@ A rule may be waived in plan.json only with the user's own words as the reason.
 
 ## 5. Deliver
 - Bloodshot uses `python3 tools/bloodshot_render.py project/<scene> project/renders/<Name>_r1.mov` at delivery size. MP4 is preview only.
-- HyperFrames: `python3 project/ss_render.py <scene> <Name>` → `project/renders/<Name>.mov`.
+- HyperFrames: `python3 project/ss_render.py <scene> <Name> --fps <edit-rate>` → `project/renders/<Name>.mov`.
 - Blender: preview from `finish()` for review; finals with `python3 blender/render_parallel.py project/blender --procs 6
   --out project/renders` only after the user approves the animation.
 - [Publish the version](../../../docs/TIMELINE_REVIEW.md) to the verified review server. Check the exact

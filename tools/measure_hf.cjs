@@ -3,16 +3,20 @@
 // Output: per-frame camera rects for every plan camera target, per-frame "anything changed" amount, title-safe
 // violations, every entrance tween (targets, start, length, mode). check_scene.py turns this into PASS/FAIL.
 const path = require("path"), fs = require("fs"), os = require("os");
+const { pathToFileURL } = require("node:url");
 const [sceneDir, outPath, planPath, checksPath] = process.argv.slice(2);
 const ROOT = path.resolve(__dirname, "..");
 
 function req(name) {
   const tries = [path.join(ROOT, "project", "node_modules", name), ...(process.env.NODE_PATH || "").split(":").filter(Boolean).map((d) => path.join(d, name)), name];
   for (const t of tries) { try { return require(t); } catch (e) {} }
-  throw new Error(`cannot load ${name}: run the setup (cd project && npm install)`);
+  throw new Error(`cannot load ${name}: follow docs/SETUP.md`);
 }
 function chromePath() {
   if (process.env.CHROME_PATH) return process.env.CHROME_PATH;
+  const cli = path.join(ROOT, "project", "node_modules", ".bin", "hyperframes");
+  const browser = require("node:child_process").spawnSync(cli, ["browser", "path"], { encoding: "utf8" });
+  if (browser.status === 0 && fs.existsSync(browser.stdout.trim())) return browser.stdout.trim();
   const base = path.join(os.homedir(), ".cache", "hyperframes", "chrome");
   const found = [];
   (function walk(d, depth) {
@@ -40,7 +44,7 @@ function chromePath() {
   const m = fs.readFileSync(html, "utf8").match(/<div id="root"[^>]*data-width="(\d+)"[^>]*data-height="(\d+)"/);
   const W = m ? +m[1] : 2560, H = m ? +m[2] : 1440;
   await page.setViewport({ width: W, height: H });
-  await page.goto("file://" + html, { waitUntil: "networkidle0", timeout: 60000 });
+  await page.goto(pathToFileURL(html).href, { waitUntil: "networkidle0", timeout: 60000 });
   await page.waitForFunction(() => window.__timelines && Object.keys(window.__timelines).length > 0, { timeout: 20000 });
 
   const res = await page.evaluate((plan, checks, W, H) => {
@@ -48,7 +52,10 @@ function chromePath() {
     const FPS = window.K ? window.K.FPS : 30000 / 1001;
     const root = document.getElementById("root");
     const durS = parseFloat(root.dataset.duration || tl.duration());
-    const L = plan.length || Math.round(durS * FPS);
+    // Measure the authored span independently so a cut change cannot validate itself.
+    const L = Math.round(durS * FPS);
+    if (!Number.isFinite(L) || L < 1) throw new Error("Invalid scene duration or frame rate");
+    if (L !== plan.length) return { L, FPS };
     const camSel = [].concat(...(plan.camera || []).map((c) => c.targets || [c.target]));
     const safeSel = (checks.safe_selectors || [".txt", ".quote", ".w", ".icon", ".sil", "[data-safe]"]).join(",");
     const margin = checks.safe ?? 0.1;
@@ -68,7 +75,7 @@ function chromePath() {
         change.push(mx);
       }
       prev = sig;
-      if (f % 2 === 0) {
+      if (f % 2 === 0 || f === L - 1) {
         root.querySelectorAll(safeSel).forEach((e) => {
           const r = e.getBoundingClientRect();
           if (r.width < 1 || r.height < 1 || effOpacity(e) < 0.05) return;

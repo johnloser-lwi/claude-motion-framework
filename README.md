@@ -22,12 +22,19 @@ Keep this folder as a clean master. Every time you want a new style:
 2. Rename the copy with the client or style name, for example **Motion Kit - Jane Doe**.
 3. Use the copy from now on.
 
-## 2. Open the copy in Claude
+## 2. Open the copy in your coding agent
 
 1. Open the **Claude** app and click the **Code** tab.
 2. Start a new session and choose **your copy** as the folder.
 
-The first time, Claude may take a few minutes to get ready. If it needs something from you, it will ask.
+You can also open the same folder in Codex or another local coding agent. If the agent needs directions, say
+“Read AGENTS.md and set up this motion kit.” The examples below use Claude. The same requests work in other
+agents with file and command access.
+
+The first setup fetches the latest stable tools for this kit, tests a short animation on your computer and
+records the working versions. Keep those version files with the kit when you hand it to another editor. For a
+handoff, say “Restore this kit with its saved versions.” The agent can follow the [setup guide](docs/SETUP.md).
+No video service account is required.
 
 ---
 

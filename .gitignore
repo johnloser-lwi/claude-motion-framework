@@ -3,6 +3,7 @@
 # installed / generated
 node_modules/
 .venv/
+.setup-*/
 .hyperframes/
 project/_ss/
 project/blender/*

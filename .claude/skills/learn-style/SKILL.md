@@ -26,7 +26,7 @@ description: Learn an editor's whole style from the files in references/ (finish
    <references/study/<video 1>>, <...>. User notes: <references/notes.md>. Write
    references/study/findings/<track>.md as the brief says. Read only; do not touch style/.
    ```
-   Small jobs (one clip, only stills): do the tracks yourself in order with the same track files.
+   For small jobs or when parallel helpers are unavailable or disallowed, do the tracks in order using the same files.
    While they run, do not repeat their work; wait for them.
 
 4. **Merge** (Stage 3). Read every findings file. Check each rule's evidence where tracks overlap (a text reveal the

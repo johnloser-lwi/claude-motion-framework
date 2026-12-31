@@ -54,6 +54,9 @@ Here is a self-contained timing test. Replace test settings with the actual edit
 }
 ```
 
+For a graphic over the speaker's footage set `"over_aroll": true` in the plan. It may then have no camera move
+(`"camera": []`, `"moves": []`) and may hold still. Full-screen graphics still need a camera move.
+
 Use the edit rate as an exact string, including fractions when supported. Set `at` to the start frame
 relative to the first frame of the edit. Use null only for standalone work. Configure
 `project/timeline_audio.json` per [timeline audio](../tools/timeline_audio.py) with the current edit mix.
@@ -86,6 +89,33 @@ Use scale 1 for a full-size design. MOV is Rec. 709 ProRes 422 HQ, or 4444 with 
 artwork. MP4 is review only. Verify the actual size, rate, color, alpha and mix against the edit.
 Jobs stay under the scene's hidden `.bloodshot` directory. Keep outputs on the same volume for exclusive
 publication. Never render directly over a reviewed version.
+
+## Color and transparency
+
+Flat colors keep the exact values of the design. `--verify` renders swatches and fails if any channel shifts.
+
+See-through color needs one extra step. Web pages, design tools and Resolve mix screen values. Bloodshot mixes
+light, so 14% cyan on a navy card comes out visibly different. Changing only the opacity fixes one color channel
+and leaves the others off. Add `over` with the color of the surface underneath, or several shades for a gradient:
+
+```json
+{"id":"area","src":{"type":"path","viewbox":[1920,1080],"fill":"$accent","commands":[["M",300,700],["L",900,400],["L",900,700],["Z"]]},
+ "rect":[0,0,1920,1080],"at":"$gain","transform":{"opacity":0.14},"entrance":[24,0,"out","fill","block"],
+ "over":["#122F45","#102B3F","#0F2739"]}
+```
+
+Write the color and opacity as designed. The compiler finds the fill and opacity that look the same, including
+during the fade. It works for layers with one flat color or a tint, and for quotes. Per-frame opacity keys also
+work. Without `over` an entrance replaces the layer's own opacity, with `over` it fades up to it.
+
+- Use it for anything see-through or fading on a card or background drawn in the same scene.
+- Leave it out over empty ground in an `--alpha` render. Resolve does that mix and already matches the design.
+- Shadows follow the same split. Over empty ground use the design's opacity and blur. On a surface in the scene
+  the same shadow looks too weak. Start near `1-(1-opacity)^3` with 1.2 times the blur, then compare a test frame.
+  A CSS `drop-shadow()` filter blurs twice as wide as `box-shadow` with the same number.
+- Use 16 `shutter_samples` for fast small elements. With 4 they leave separate ghost copies.
+
+When rebuilding an older scene, render both and compare the same frames before replacing it.
 
 ## Layer recipes
 
@@ -124,3 +154,14 @@ across lines. Grid coordinates and counts are horizontal then vertical. The chan
 column and extends to the right. Defocus dims its parent and blurs all preceding layers. Put sharp axes,
 paths and captions after it. Graph points are absolute design pixels. Each dot uses diameter, fill and
 optional shadow. The trim and all dots use the same cumulative path distance.
+
+Text can also type, count and scale. These need no special recipe:
+
+- Typing: give a text source an `animator`, such as `{"ty":38,"opacity":0,"selector":{"basis":"characters",
+  "shape":"ramp_up","start":0,"end":0.35,"offset":[{"at":0,"value":-0.35},{"at":36,"value":1}]}}`. Here the line takes 36 frames.
+- Counting numbers: one text layer per value, each with `at` and `end` for the frames it shows. Generate them with a short script.
+- Drawn ticks and lines: a path source with keyed `trim_end` from 0 to 100.
+- Filled shapes: a path source with `fill` and commands ending in `["Z"]`. Curves use `["C",x1,y1,x2,y2,x,y]`.
+
+Rectangles need even positions and sizes. Move by fractions with `tx` and `ty`. Test a feature in a small render before
+calling it unsupported.

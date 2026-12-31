@@ -83,9 +83,57 @@ def shadow(dx, dy, radius, opacity):
     return dict(type="drop_shadow", dx=dx, dy=dy, radius=radius, tint=[0, 0, 0, opacity])
 
 
+def light(v):
+    return v/12.92 if v <= .04045 else ((v+.055)/1.055)**2.4
+
+
+def screen(v):
+    return 12.92*v if v <= .0031308 else 1.055*v**(1/2.4)-.055
+
+
+def rgb(color):
+    return [v/255 for v in bytes.fromhex(color.lstrip("#"))]
+
+
 def dye(color):
-    rgb = [v/3294.6 if v <= 10 else ((v/255+.055)/1.055)**2.4 for v in bytes.fromhex(color.lstrip("#"))]
-    return dict(type="drop_shadow", dx=0, dy=0, radius=0, shadow_only=True, tint=rgb+[1])
+    return dict(type="drop_shadow", dx=0, dy=0, radius=0, shadow_only=True, tint=[light(v) for v in rgb(color)]+[1])
+
+
+def glaze(color, opacity, over):
+    """Match see-through color to how web pages, Resolve and design tools show it on the surfaces listed in over.
+
+    They mix screen values. Bloodshot mixes light, so the same color and opacity comes out different and opacity
+    alone corrects only one channel. Returns the fill to use and a function from design opacity (0 to opacity)
+    to Bloodshot opacity, for fades.
+    """
+    fg, grounds = rgb(color), [rgb(c) for c in ([over] if isinstance(over, str) else over)]
+    if not grounds or not 0 < opacity <= 1:
+        raise ValueError("Color matching needs a surface color and an opacity above 0, up to 1")
+    def mixed(g, c, a):
+        return light(g[c]*(1-a)+fg[c]*a)
+    def mean(a):
+        return [sum(mixed(g, c, a) for g in grounds)/len(grounds) for c in range(3)]
+    base, target = mean(0), mean(opacity)
+    # How strongly the surface still shows through, fitted across its shades. One flat color gets a small spread.
+    spread = grounds if len(grounds) > 1 else [[min(1, max(0, v+d)) for v in grounds[0]] for d in (-.02, .02)]
+    num = den = 0
+    for c in range(3):
+        x, y = [light(g[c]) for g in spread], [mixed(g, c, opacity) for g in spread]
+        mx, my = sum(x)/len(x), sum(y)/len(y)
+        num += sum((i-mx)*(j-my) for i, j in zip(x, y))
+        den += sum((i-mx)**2 for i in x)
+    # Enough opacity to keep every channel of the fill between black and full brightness.
+    alpha = max([1-num/den if den else opacity]
+                + [(t-b)/(1-b) for b, t in zip(base, target) if t > b]
+                + [(b-t)/b for b, t in zip(base, target) if t < b])
+    alpha = min(1, max(alpha, 1e-4))
+    fill = [min(1, max(0, b+(t-b)/alpha)) for b, t in zip(base, target)]
+    reach = sum((f-b)**2 for f, b in zip(fill, base))
+    def fade(a):
+        if a <= 0 or not reach:
+            return max(0, a)*alpha/opacity
+        return min(alpha, max(0, sum((m-b)*(f-b) for m, b, f in zip(mean(a), base, fill))/reach))
+    return "#%02X%02X%02X" % tuple(round(255*screen(f)) for f in fill), fade
 
 
 @lru_cache(maxsize=4096)
@@ -146,7 +194,7 @@ class Scene:
             {"layer": self.layer, "grid": self.grid, "graph": self.graph,
              "quote": self.quote, "defocus": self.defocus}[kind](**layer)
 
-    def layer(self, id, src, at=0, end=None, tint=None, shade=None, entrance=None, **kw):
+    def layer(self, id, src, at=0, end=None, tint=None, shade=None, entrance=None, over=None, **kw):
         if isinstance(src, dict):
             if id in self.doc["media"]:
                 raise ValueError("Media ID already used: "+id)
@@ -159,15 +207,34 @@ class Scene:
             if at+frames > self.n:
                 raise ValueError("Entrance extends beyond cut: "+id)
             tr = kw.setdefault("transform", {})
-            y = tr.get("ty", 0)
+            y, full = tr.get("ty", 0), tr.get("opacity", 1) if over else 1
+            if isinstance(full, list):
+                raise ValueError("Use an entrance or opacity keys, not both: "+id)
             tr.update(ty=keys(frames, lambda f: y+rise*(1-ease(f/frames, curve))),
-                      opacity=keys(frames, lambda f: ease(f/frames, curve)))
+                      opacity=keys(frames, lambda f: full*ease(f/frames, curve)))
             self.entrances.append(dict(el=id, role=role, mode=mode, frames=frames))
+        if over:
+            self.match(id, src, tint, over, kw)
         if at < 0 or at >= self.n or (end is not None and not at < end <= self.n):
             raise ValueError("Layer outside cut: "+id)
         clips = self.doc["clips"]
         clips.append(dict(id=id, src=src, at=at, duration=(self.n if end is None else end)-at,
                           track=len(clips), audio=False, **{"in": 0}, **kw))
+
+    def match(self, id, src, tint, over, kw):
+        """Restate a layer's color and opacity so it looks as designed on the surface it is drawn over."""
+        media = self.doc["media"][src]
+        slots = [k for k in ("color", "fill", "stroke") if isinstance(media, dict) and k in media]
+        if not tint and len(slots) != 1:
+            raise ValueError("Color matching needs a tint or one flat color: "+id)
+        tr = kw.setdefault("transform", {})
+        value = tr.get("opacity", 1)
+        fill, fade = glaze(tint or media[slots[0]], max(k["value"] for k in value) if isinstance(value, list) else value, over)
+        if tint:
+            kw["effects"][0] = dye(fill)
+        else:
+            media[slots[0]] = fill
+        tr["opacity"] = [dict(k, value=round(fade(k["value"]), 8)) for k in value] if isinstance(value, list) else fade(value)
 
     def grid(self, id, src, parent, origin, step, count, size, scale, at, stagger, tint, shade, entrance, change=None):
         w, h = size
@@ -217,7 +284,7 @@ class Scene:
             self.layer(id+f"_dot{i}", dict(type="solid", color=fill, radius=20), at, parent=parent,
                        rect=[self.w//2-20,self.h//2-20,40,40], transform=tr, shade=effect)
 
-    def quote(self, id, parent, text, font, size, center, width, leading, color, at, stride, entrance, shade=None):
+    def quote(self, id, parent, text, font, size, center, width, leading, color, at, stride, entrance, shade=None, over=None):
         measure = lambda word: advance(self.d/font, size, word)
         gap = measure(" ")
         lines = [[]]
@@ -239,7 +306,7 @@ class Scene:
                 rw, rh = 4*math.ceil(w), 4*size
                 self.layer(f"{id}_{i}", dict(type="text", font=font, size=size*2, text=word,
                            color=color, align="center", valign="center"), at+i*stride, parent=parent,
-                           rect=[self.w//2-rw//2,self.h//2-rh//2,rw,rh], shade=shade, entrance=entrance,
+                           rect=[self.w//2-rw//2,self.h//2-rh//2,rw,rh], shade=shade, entrance=entrance, over=over,
                            transform=dict(tx=x+w/2-self.w/2, ty=y-self.h/2, scale_x=.5, scale_y=.5))
                 i += 1
                 x += w+gap
@@ -268,6 +335,7 @@ class Scene:
             track = self.tracks.get(cl.get("parent"), [1]*(self.n+1))
             x,y,w,h = cl["rect"]
             cx,cy = x+w/2,y+h/2
+            shift = 0                                   # ink offset of left/right text, grows with a keyed scale
             tr = cl.get("transform", {})
             if set(tr)-{"tx","ty","scale_x","scale_y","opacity"}:
                 raise ValueError("Unsupported layout transform")
@@ -275,12 +343,14 @@ class Scene:
                 width = advance(self.d/src["font"], src["size"], src["text"])
                 if width > w or src["size"] > h:
                     raise ValueError("Text clipped: "+cl["id"])
-                cx += (w-width)/2*{"left":-1,"center":0,"right":1}[src["align"]]*tr.get("scale_x",1)
+                shift = (w-width)/2*{"left":-1,"center":0,"right":1}[src["align"]]
                 w,h = width,src["size"]
             elif isinstance(src, dict) and src["type"] == "path":
-                xs,ys = zip(*(p[1:] for p in src["commands"]))
+                flat = [v for p in src["commands"] for v in p[1:]]        # M, L, C and a closing Z
+                xs,ys = flat[::2],flat[1::2]
                 cx,cy = (min(xs)+max(xs))/2,(min(ys)+max(ys))/2
-                w,h = max(xs)-min(xs)+src["stroke_width"], max(ys)-min(ys)+src["stroke_width"]
+                stroke = src.get("stroke_width",0)
+                w,h = max(xs)-min(xs)+stroke, max(ys)-min(ys)+stroke
             for i in range(cl["duration"]):
                 f = cl["at"]+i
                 if sample(tr.get("opacity",1),i) <= 0:
@@ -290,7 +360,8 @@ class Scene:
                 if cl["id"] in self.bleed:
                     continue
                 for axis, center, extent, total in (("x",cx,w,self.w),("y",cy,h,self.h)):
-                    offset = abs(center+sample(tr.get("t"+axis,0),i)-total/2)
+                    ink = shift*sample(tr.get("scale_x",1),i) if axis == "x" else 0
+                    offset = abs(center+ink+sample(tr.get("t"+axis,0),i)-total/2)
                     radius = extent*abs(sample(tr.get("scale_"+axis,1),i))/2
                     if (offset+radius)*track[f] > total*(.5-safe):
                         unsafe.append(dict(el=cl["id"],frame=f))

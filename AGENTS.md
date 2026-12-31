@@ -7,7 +7,8 @@ Use HyperFrames for HTML scenes or when a required output cannot be verified wit
 Choose the renderer for true 3D shot by shot.
 
 Read [CLAUDE.md](CLAUDE.md) for the shared project rules. Read [animation fundamentals](docs/ANIMATION_FUNDAMENTALS.md)
-explicitly when your host does not expand file imports.
+explicitly when your host does not expand file imports. Follow [setup](docs/SETUP.md) for a new kit, missing
+tools, a handoff or an upgrade. A fresh kit should use the latest stable packages.
 
 For transcript navigation, [prepare Script Sync](docs/TIMELINE_REVIEW.md#script-sync) from the exact cut. Check `GET api/script-flags?id=<encoded media id>` from the project URL on every revision and before editing. Use the reviewed version’s latest flags separately from comments. An empty list withdraws earlier flags. Wait for editing approval.
 For every review, run `python3 tools/review_server.py --open` in the current kit.

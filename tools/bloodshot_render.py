@@ -31,13 +31,13 @@ def scale_document(doc, factor):
             scale(src, ["size","radius","stroke_width"])
             if "viewbox" in src:
                 src["viewbox"] = result["size"]
-                src["commands"] = [[op,x*factor,y*factor] for op,x,y in src["commands"]]
+                src["commands"] = [[c[0],*(v*factor for v in c[1:])] for c in src["commands"]]
     for clip in result["clips"]:
         if "rect" in clip:
             clip["rect"] = [i*factor for i in clip["rect"]]
         scale(clip.get("transform", {}), ["tx","ty"])
         for effect in clip.get("effects", []):
-            scale(effect, ["radius","dx","dy"])
+            scale(effect, ["radius","dx","dy","border_width","shadow_dx","shadow_dy","shadow_softness"])
     return result
 
 
@@ -60,10 +60,16 @@ def verify(path, doc, length, audio=False, delivery=False, alpha=False):
 
 
 def convert(src, dest, alpha):
-    vf = "colorspace=all=bt709:format=yuv444p10"
+    # Keep the design's own colour values and only tag them Rec.709, like the HTML and Blender renders (blender/
+    # render_parallel.py VF). ffmpeg's colorspace filter re-curves sRGB to Rec.709 and darkens colours by up to 17/255.
+    vf = ("setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709:range=tv,"
+          "scale=in_color_matrix=bt709:out_color_matrix=bt709:in_range=tv:out_range=tv,format=yuv444p10le")
     if alpha:
-        vf = "split[c][a];[a]alphaextract[mask];[c]"+vf+"[rgb];[rgb][mask]alphamerge,format=yuva444p10le"
-    subprocess.run(["ffmpeg","-nostdin","-v","error","-n","-i",src,"-vf",vf,"-c:v","prores_ks",
+        vf = "split[c][a];[a]alphaextract,format=gray[mask];[c]"+vf+"[rgb];[rgb][mask]alphamerge,format=yuva444p10le"
+    # see-through files: 8-bit alpha (what the HTML renders carry) and a fixed quantiser. The defaults spend the file on
+    # Bloodshot's fine dither: 1.56 GB instead of ~0.43 GB for 8 s of 4K, with no measurable gain in the picture
+    lean = ["-alpha_bits","8","-qscale:v","4"] if alpha else []
+    subprocess.run(["ffmpeg","-nostdin","-v","error","-n","-i",src,"-vf",vf,"-c:v","prores_ks",*lean,
                     "-profile:v","4" if alpha else "3","-pix_fmt","yuva444p10le" if alpha else "yuv422p10le",
                     "-color_primaries","bt709","-colorspace","bt709","-color_trc","bt709",dest],check=True)
 
@@ -83,7 +89,34 @@ def smoke():
         data = subprocess.check_output(["ffmpeg","-v","error","-i",root/"out.mov","-vf","alphaextract","-pix_fmt","gray","-f","rawvideo","-"])
         if min(data)>5 or max(data)<250:
             raise ValueError("Alpha smoke failed")
-        print("Bloodshot Metal and Rec.709 alpha verified")
+        colors(root)
+        print("Bloodshot Metal, Rec.709 alpha and exact colors verified")
+
+
+def colors(root):
+    """Render flat swatches and see-through color on a card. Both must keep the values of the design."""
+    flat = ["#112C40","#38DDE2","#0A7D74","#F2B705","#C0392B","#808080"]
+    card, wash, opacity = "#102B3F", "#38DDE2", .14
+    fill, fade = bs.glaze(wash, opacity, card)
+    media = {f"s{i}": dict(type="solid",color=c) for i,c in enumerate([*flat,card,fill])}
+    clips = [{"id":k,"src":k,"at":0,"in":0,"track":i,"duration":2,"audio":False,"rect":[40*min(i,6),0,40,40]}
+             for i,k in enumerate(media)]
+    clips[-1]["transform"] = dict(opacity=fade(opacity))
+    path = root/"colors.json"
+    path.write_text(json.dumps(dict(version=1,rate="30",size=[280,40],media=media,clips=clips)))
+    bs.cli(path,"validate","--preflight")
+    bs.cli(path,"render","--engine","metal","--codec","prores","--no-audio","-o","colors_raw.mov")
+    convert(root/"colors_raw.mov", root/"colors.mov", False)
+    data = subprocess.check_output(["ffmpeg","-v","error","-i",root/"colors.mov","-frames:v","1",
+        "-vf","scale=in_color_matrix=bt709:in_range=tv,format=gbrp16le","-f","rawvideo","-"])
+    plane = 280*40
+    value = lambda c,n: int.from_bytes(data[2*(plane*(2,0,1)[c]+n):][:2],"little")/257
+    expected = [[255*v for v in bs.rgb(c)] for c in flat]
+    expected.append([255*(a*(1-opacity)+b*opacity) for a,b in zip(bs.rgb(card),bs.rgb(wash))])
+    for i, want in enumerate(expected):
+        got = [sum(value(c,280*y+40*i+x) for y in range(14,26) for x in range(14,26))/144 for c in range(3)]
+        if max(abs(a-b) for a,b in zip(got,want)) > 1.5:
+            raise ValueError(f"Color changed in the render: wanted {want}, got {got}")
 
 
 def render(d, output, factor, alpha, silent):
