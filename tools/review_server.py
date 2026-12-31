@@ -35,8 +35,9 @@ from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlparse
 
 if __package__:
-    from . import timeline_review
+    from . import project_files, timeline_review
 else:
+    import project_files
     import timeline_review
 
 FRAMEWORK = Path(__file__).resolve().parent.parent
@@ -53,7 +54,7 @@ def local_origins(port):
     return [*(f"http://{host}:{port}" for host in LOCAL_HOSTS), f"http://{LOCAL_NAME}"]
 VIDEO_EXT = {".mp4", ".mov", ".m4v", ".webm", ".mkv"}
 IMAGE_EXT = {".png", ".jpg", ".jpeg", ".webp", ".gif"}
-SKIP_DIRS = {"node_modules", ".git", ".venv", "__pycache__", ".review_cache", "_ss", ".hyperframes"}
+SKIP_DIRS = {"node_modules", ".git", ".venv", "__pycache__", ".review_cache", "_ss", project_files.WORK, ".hyperframes"}
 PLAYABLE_CODECS = {"h264", "vp8", "vp9", "av1"}
 VERSION_RE = re.compile(r"^(?P<base>.+?)[ _\-\.]?(?P<tag>[rv])(?P<num>\d{1,3})$", re.I)
 STATUSES = ("needs_review", "changes", "approved")
@@ -315,7 +316,8 @@ _norm = lambda s: re.sub(r"[^a-z0-9]", "", s.lower())
 def scene_index(root: Path) -> list[tuple[str, float]]:
     """Scene folders that sit near a review root, as (normalised name, timeline frame), longest name first.
     A scene says where it sits on the edit timeline with "at" in plan.json (2D) or report.json (3D)."""
-    dirs = {_current.get().kit / "project", _current.get().kit / "project" / "blender", root.parent, root.parent / "blender"}
+    dirs = {_current.get().kit / "project", _current.get().kit / "project" / "blender", root.parent, root.parent / "blender",
+            root.parent / project_files.FILES / project_files.SCENES}
     found: dict[str, float] = {}
     for d in dirs:
         try:

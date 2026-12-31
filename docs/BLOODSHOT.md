@@ -30,7 +30,8 @@ not a requirement to update a working kit.
 ## Start a scene
 
 Work in a client copy. Follow [planning and review](REVIEW_WORKFLOW.md), learn the style and measure cues.
-Create `project/<scene>/plan.json` and `scene.json`. Keep client material out of the shared master.
+Make the scene with `python3 tools/project_files.py scene "<video folder>" <scene>` ([file guide](FILES.md)), then
+fill in `plan.json` and `scene.json`. Keep client material out of the shared master.
 Here is a self-contained timing test. Replace test settings with the actual edit and learned style for production.
 
 ```json
@@ -59,15 +60,16 @@ For a graphic over the speaker's footage set `"over_aroll": true` in the plan. I
 
 Use the edit rate as an exact string, including fractions when supported. Set `at` to the start frame
 relative to the first frame of the edit. Use null only for standalone work. Configure
-`project/timeline_audio.json` per [timeline audio](../tools/timeline_audio.py) with the current edit mix.
+`Project Files/timeline_audio.json` per [timeline audio](../tools/timeline_audio.py) with the current edit mix.
 A missing mix or rate mismatch blocks a timed render by default. Use `--no-audio` for intentional silence.
 
 ## Build, review and revise
 
 ```sh
-python3 tools/bloodshot_scene.py project/example
-python3 tools/check_scene.py project/example
-python3 tools/bloodshot_render.py project/example project/renders/Example_r1.mp4
+python3 tools/bloodshot_scene.py "<scene folder>"
+python3 tools/check_scene.py "<scene folder>"
+python3 tools/bloodshot_render.py "<scene folder>" --preview     # Renders/Previews/<scene>_r1.mp4
+python3 tools/bloodshot_render.py "<scene folder>"               # Renders/<scene>_r1.mov
 ```
 
 The generated `bloodshot.json` is a native project. Keep the input JSON as the source of truth.
@@ -79,16 +81,16 @@ masks, blur and actual readability in decoded frames.
 
 Publish one completed batch through [Motion Review](TIMELINE_REVIEW.md). A clip needs no full cut.
 Inspect the selected version and listen to the cue. Read notes and Script Sync flags before revising.
-Only after explicit approval run `python3 tools/check_scene.py project/example --approve`.
+Only after explicit approval run `python3 tools/check_scene.py "<scene folder>" --approve`.
 Keep the lock during revisions. Preserve the move list and depths for copy edits.
-Rebuild and check, then use a fresh suffix such as `Example_r2.mp4`.
+Rebuild, check and render again. The next round number is chosen for you.
 
 For approved delivery at twice the design dimensions use
-`python3 tools/bloodshot_render.py project/example project/renders/Example_r3.mov --scale 2`.
+`python3 tools/bloodshot_render.py "<scene folder>" --scale 2`.
 Use scale 1 for a full-size design. MOV is Rec. 709 ProRes 422 HQ, or 4444 with `--alpha` and transparent
 artwork. MP4 is review only. Verify the actual size, rate, color, alpha and mix against the edit.
-Jobs stay under the scene's hidden `.bloodshot` directory. Keep outputs on the same volume for exclusive
-publication. Never render directly over a reviewed version.
+Jobs run in `Renders/_work` and are removed after success. A scene outside a video folder needs an output file
+on the same volume and keeps failed jobs in its hidden `.bloodshot` folder. Never render directly over a reviewed version.
 
 ## Color and transparency
 
@@ -119,7 +121,7 @@ When rebuilding an older scene, render both and compare the same frames before r
 
 ## Layer recipes
 
-Use `style/bloodshot.json` in the client kit for a flat map of named values such as ink, font, easing
+Use `style/bloodshot.json` in the client kit (each video builds from its own copy in `Project Files/Style`) for a flat map of named values such as ink, font, easing
 and entrance lengths. Scene tokens override style values. Event names take precedence over both.
 A string like `"$trace"` resolves to the event frame. Paths are relative to the scene. Curves accept
 `linear`, `out`, `expo`, `smooth`, `cubic` or four cubic Bézier coordinates.

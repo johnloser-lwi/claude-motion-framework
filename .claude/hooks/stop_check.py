@@ -5,9 +5,9 @@ d = json.load(sys.stdin)
 if d.get("stop_hook_active"):
     sys.exit(0)
 root = os.environ.get("CLAUDE_PROJECT_DIR") or os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-sys.path.insert(0, os.path.join(root, "tools")); import check_scene
+sys.path.insert(0, os.path.join(root, "tools")); import check_scene, project_files
 proj = os.path.join(root, "project"); stale = []
-for base in (proj, os.path.join(proj, "blender")):
+for base in (proj, os.path.join(proj, "blender"), *(str(project_files.Video(p).scenes) for p in project_files.known())):
     if not os.path.isdir(base):
         continue
     for n in os.listdir(base):

@@ -7,6 +7,12 @@ description: Build one motion graphic (MG) scene in this framework, Bloodshot fi
 
 Work through these steps in order. Don't skip the plan or the check: renders refuse to run without a passing check.
 
+## 0. The video's folder
+Everything for this video is saved in the video's own project folder, never in the kit ([where files go](../../../docs/FILES.md)).
+Know that folder (ask once if unclear), then `python3 tools/project_files.py new "<video folder>"` and
+`python3 tools/project_files.py scene "<video folder>" <scene> --engine bloodshot|html|blender`. It prints the scene folder
+used below as `<scene folder>`.
+
 ## 1. Read before building
 - `style/STYLE.md` (the look and the style's motion habits), `style/checks.json` (the style rules the checker
   enforces), `docs/ANIMATION_FUNDAMENTALS.md`. Read `docs/BLOODSHOT.md` first. Blender uses `style/blender.json` + `docs/BLENDER_TECHNICAL.md`. HTML uses
@@ -38,11 +44,12 @@ Work through these steps in order. Don't skip the plan or the check: renders ref
   interpretation; otherwise go on.
 
 ## 3. Build
-- Bloodshot (default including parallax) uses `project/<scene>/scene.json`. Run `python3 tools/bloodshot_scene.py project/<scene>`.
+- Bloodshot (default including parallax) uses `scene.json`. Run `python3 tools/bloodshot_scene.py "<scene folder>"`.
   See-through or fading color on a card needs `over`, and graphics over the speaker's footage use `"over_aroll": true`
   ([color and transparency](../../../docs/BLOODSHOT.md#color-and-transparency)).
-- HyperFrames: `cd project && ./mk.sh <scene>` (copies the starter page and plan), edit `index.html` with style tokens only.
-- Blender: `project/blender/<scene>/build.py` with `blender/mg3d.py`, run `Blender -b --python build.py`.
+- HyperFrames: the scene command copied the starter page and plan. Edit `index.html` with style tokens only.
+- Blender: write `build.py` in the scene folder with `blender/mg3d.py`, run `Blender -b --python build.py`.
+- Copy every picture, logo and font the scene uses into the scene folder. The FILES check fails anything outside.
 - Put each event at its plan frame and each move's peak on its event (`K.span(..., peakF)`, `s.move(name, peak, ...)`).
 
 ## 4. Check (until PASS)
@@ -52,11 +59,12 @@ measure composition against STYLE.md (sizes, positions, gaps). The checker can't
 A rule may be waived in plan.json only with the user's own words as the reason.
 
 ## 5. Deliver
-- Bloodshot uses `python3 tools/bloodshot_render.py project/<scene> project/renders/<Name>_r1.mov` at delivery size. MP4 is preview only.
-- HyperFrames: `python3 project/ss_render.py <scene> <Name> --fps <edit-rate>` → `project/renders/<Name>.mov`.
-- Blender: preview from `finish()` for review; finals with `python3 blender/render_parallel.py project/blender --procs 6
-  --out project/renders` only after the user approves the animation.
+The scripts pick the name (`<scene>_r1.mov`, `_r2` ...) and put it in the video's `Renders` folder. Give no output name.
+- Bloodshot: `python3 tools/bloodshot_render.py "<scene folder>"` at delivery size. `--preview` makes a quick MP4.
+- HyperFrames: `python3 project/ss_render.py "<scene folder>" --fps <edit-rate>`.
+- Blender: preview from `finish()` for review; finals with `python3 blender/render_parallel.py "<scene folder>/<scene>.blend"
+  --procs 6 --fps <edit-rate>` only after the user approves the animation.
 - [Publish the version](../../../docs/TIMELINE_REVIEW.md) to the verified review server. Check the exact
   render in Clips or the updated cut in Full timeline before sharing the link. Place it on the timeline
   only if asked (HYPERFRAMES_TECHNICAL.md 7).
-- Log the scene in `project/README.md`: events, camera peaks, check result.
+- Log the scene in the video's `Project Files/README.md`: events, camera peaks, check result.

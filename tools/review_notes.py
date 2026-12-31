@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Read and answer the notes left on the review page (tools/review_server.py).
 
-    python3 tools/review_notes.py [--root DIR ...] [--all] [--json]
+    python3 tools/review_notes.py [--project "<video folder>" | --root DIR ...] [--all] [--json]
         Every file with notes: its status, then each open note (frame or range, timecode,
         who, what) and the snapshot PNG of the frame with the reviewer's drawing on it.
         LOOK at each snapshot: the drawing is often the note. Files the reviewer attached to a
@@ -14,7 +14,8 @@
 
 Reviews live next to each file as <name>.review.json (+ <name>.review/<id>.png snapshots and
 <name>.review/files/ attachments).
-Default roots: project/renders and project/blender/previews.
+--project reads the Renders folder of a video (docs/FILES.md). Without it: the kit's project/renders and
+project/blender/previews. Notes are disposable: write what they changed into the video's Project Files/README.md.
 """
 import argparse
 import json
@@ -23,9 +24,11 @@ import sys
 import time
 from pathlib import Path
 
+import project_files
+
 FRAMEWORK = Path(__file__).resolve().parent.parent
 MEDIA = {".mp4", ".mov", ".m4v", ".webm", ".mkv", ".png", ".jpg", ".jpeg", ".webp", ".gif"}
-SKIP = {"node_modules", ".git", ".venv", "__pycache__", ".review_cache", "_ss", ".hyperframes"}
+SKIP = {"node_modules", ".git", ".venv", "__pycache__", ".review_cache", "_ss", ".hyperframes", project_files.WORK}
 
 
 def find_reviews(roots):
@@ -99,6 +102,8 @@ def sidecar_for(arg: str) -> Path:
 
 
 def cmd_list(a):
+    if a.project:
+        a.root = [project_files.get(a.project).renders]
     roots = [Path(r).expanduser() for r in (a.root or [FRAMEWORK / "project" / "renders",
                                                        FRAMEWORK / "project" / "blender" / "previews"])]
     out, n_open = [], 0
@@ -165,6 +170,7 @@ def main():
     ap = argparse.ArgumentParser(description="Review page notes")
     sub = ap.add_subparsers(dest="cmd")
     ap.add_argument("--root", action="append")
+    ap.add_argument("--project", help="the video's own project folder")
     ap.add_argument("--all", action="store_true", help="include closed notes")
     ap.add_argument("--json", action="store_true")
     r = sub.add_parser("reply")

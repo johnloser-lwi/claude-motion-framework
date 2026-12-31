@@ -6,7 +6,7 @@ Use the same local player for complete edits, marker regions, individual graphic
 
 Run the launcher in the client kit on macOS. The command exits after connecting. Keep all exports, versions, marker files and notes in that project. Never move client media into the shared runtime.
 
-1. Confirm the job and its review folders. Use one episode per mapping. Use `python3 tools/review_server.py --open` to register or reconnect. The default folders are `project/renders` and `project/blender/previews` when present. For dedicated folders repeat `--root DIR` in the same order each time. Use `--name "Project title"` for a recognizable card. Reusing a mapping preserves the ID. Do not register nested or overlapping roots.
+1. Confirm the job and its review folders. Use one episode per mapping. Use `python3 tools/review_server.py --project "<video folder>" --open` to register or reconnect. It serves that video's [`Renders` folder](FILES.md), so each video has its own card. Where this guide says `project/renders`, use that folder. Without `--project` the kit's own `project/renders` and `project/blender/previews` are served. For other folders repeat `--root DIR` in the same order each time. Use `--name "Project title"` for a recognizable card. Reusing a mapping preserves the ID. Do not register nested or overlapping roots.
 2. The launcher checks the service identity and API version, starts one process only if needed and verifies the returned kit and folders. Never scan ports, hard-code a URL, launch a separate player, or kill another session. Use `--list` to find registered projects and `--dashboard` to browse them.
 3. Prepare complete edits with the movie and matching markers below. For a single scene, publish a clip or image in a served folder. A missing full cut should be reported if the editor expects the whole sequence.
 4. [Publish the round](#publish-the-round) and open the exact version. Verify filename, mode, markers, audio and timecode. Use disposable media for test notes.
@@ -32,9 +32,11 @@ Keep a stable base name and increment the round, for example `Intro_r1.mov`, `In
 For each cut, run the helper below with that round’s markers. It preserves the prior `timeline.json`, writes a per-round `Episode_r2.timeline.json` and updates the current `timeline.json`. Keep these files beside the movies at the root. Set marker groups before publishing. The helper refuses conflicting round data. Recover older cuts using their own verified marker exports only. Without a matching manifest a movie appears under Clips. A new graphic alone does not update the movie. Export a separate new cut when it is time to review it in context.
 
 Run the following from the client kit after rendering. Repeat custom `--root` arguments when applicable.
+The render scripts choose the next round number in a video folder. Notes are disposable and go with the renders in a
+[clean-up](FILES.md#clean-up-a-video), so write what a note changed into the log.
 
 ```sh
-python3 tools/review_server.py --publish
+python3 tools/review_server.py --project "<video folder>" --publish
 ```
 
 The launcher registers through `POST /api/projects`, checks the project and calls its refresh endpoint. The last printed line is the project URL, including the trailing slash. All media and note endpoints below are **relative to this project URL**. The dashboard at the server root lists registered projects through `GET /api/projects`.
@@ -162,4 +164,4 @@ Each person sets their own name with the button at the top right of the player o
 - Use **Draw** on the paused frame, then **Save note**. Drawing, text, file attachments, snapshots, replies and resolution live with the movie on disk. A download is optional. The arrows jump between filtered cues. Comma and period step individual frames. The hash in the URL restores the frame and filter.
 - For an older browser-only review, **Download notes** once from that cut and choose **Import notes** on the matching full cut. The importer accepts the old JSON with numeric fps, frame count and a notes array containing frame, tc and note. It checks timing and skips identical frame and text pairs. Imported text has no snapshot. Keep the originals until verified. New notes save directly beside the movie. The new download is a report with comment data. Copy the movie, review JSON and matching review folder together to transfer a complete round.
 - Read notes using `python3 tools/review_notes.py` with the same custom roots as the server. Open snapshots and attachments. For timeline comments the tool shows the edit timecode, cue and local frame offset. A gap can have a note without a cue. Check which version the note belongs to. Follow [the revision workflow](REVIEW_WORKFLOW.md) and preserve prior versions.
-- Run `python3 tools/test_timeline_review.py` and `python3 tools/test_review_hub.py` after changing the player or server.
+- Run `python3 tools/test_timeline_review.py`, `python3 tools/test_review_hub.py` and `python3 tools/test_project_files.py` after changing the player or server.

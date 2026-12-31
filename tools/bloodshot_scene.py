@@ -9,6 +9,7 @@ from pathlib import Path
 import shutil
 import subprocess
 
+import project_files
 import timeline_audio
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -32,7 +33,7 @@ def cli(path, action, *args):
 def inputs(d):
     d = Path(d)
     files = [d / f for f in ("plan.json", "scene.json", "bloodshot.json", "approved_camera.json", "build.py")]
-    files += [ROOT / "style" / f for f in ("bloodshot.json", "checks.json")]
+    files += [project_files.style_dir(d) / f for f in ("bloodshot.json", "checks.json")]
     files += [ROOT / "tools" / f for f in ("bloodshot_scene.py", "bloodshot_render.py", "check_scene.py", "timeline_audio.py")]
     files.append(Path(os.environ.get("BLOODSHOT_PROJECT_RENDER") or HELPER).expanduser())
     files.extend(Path(shutil.which(c)) for c in ("bloodshot", "hb-shape") if shutil.which(c))
@@ -159,7 +160,7 @@ class Scene:
     def __init__(self, d):
         self.d = Path(d).resolve()
         plan = json.loads((self.d / "plan.json").read_text())
-        style = ROOT / "style/bloodshot.json"
+        style = project_files.style_dir(self.d) / "bloodshot.json"
         spec = json.loads((self.d / "scene.json").read_text())
         tokens = json.loads(style.read_text()) if style.exists() else {}
         tokens.update(spec.get("tokens", {}))

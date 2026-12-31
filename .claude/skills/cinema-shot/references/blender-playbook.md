@@ -30,14 +30,13 @@ Work in small steps through the connector: one call to set up, one for assets, o
 Everything for a shot lives in one folder so the user can find it and nothing lands in the wrong place:
 
 ```
-project/blender/<shot-name>/      (framework: plan.json + build.py live here too)
-    <shot-name>.blend
-    stills/      test frames shown for approval
-    frames/      the rendered image sequence
-    <shot-name>_4K.mp4
+Motion Graphics/Project Files/Scenes/<shot-name>/      kept: plan.json, build.py, <shot-name>.blend, assets/
+Motion Graphics/Renders/Previews/                      stills and previews shown for approval
+Motion Graphics/Renders/                               <shot-name>_r1.mov, _r2 ...
+Motion Graphics/Renders/_work/                         the rendered image sequence (temporary)
 ```
 
-Framework: the shot folder is project/blender/<shot-name>/ (cine.Shot creates it). Save the .blend as soon as the scene exists, and again before every render.
+Framework: these are in the video's own project folder (docs/FILES.md) and cine.Shot picks them. Save the .blend as soon as the scene exists, and again before every render.
 
 ## Scene setup
 
@@ -169,7 +168,7 @@ Save the .blend, then start a separate Blender process so the open Blender stays
 import bpy, subprocess
 blend = bpy.data.filepath
 # Framework: do NOT start `blender -b <blend> -a` yourself (the render hook blocks it). Final renders go through
-#   python3 blender/render_parallel.py project/blender/<shot>/<shot>.blend --procs 1 (or 2) --out <dir>
+#   python3 blender/render_parallel.py "<shot folder>/<shot>.blend" --procs 1 (or 2)
 # which refuses unless tools/check_scene.py passed, renders GPU-only, encodes ProRes and deletes the frames.
 cmd = None  # see above
 # macOS: prefix with ["caffeinate", "-i"] to keep the computer awake while it runs

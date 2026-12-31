@@ -13,21 +13,24 @@ FROM A VIEW at a depth z (z > 0 nearer the camera, z < 0 further): world() fixes
 so it reads at exactly that size from that view.
 
     import sys; sys.path.insert(0, "<framework>/blender"); import mg3d
-    s = mg3d.Scene("my_scene", L=180, out_dir="<project>/blender/my_scene")
+    s = mg3d.Scene("my_scene", L=180, out_dir=os.path.dirname(os.path.abspath(__file__)))   # the scene's own folder
     V = s.view()
     s.bg()                                                    # style background, fixed to the camera
     s.image("hero", cx=900, cy=900, h_px=1300, z=s.Z["hero"], view=V, color="primary", enter=0)
     s.text(["A quote that rises", "word by word..."], 1750, 650, s.Z["quote"], V, size=88, face="quote",
            mode="words", at=30)
     s.start(V); s.land(); s.move("push", 34, s.view(zoom=1.1)); s.finish()
-Run: blender -b --python build.py   (preview at style preview_scale; final via render_parallel.py)
+In a video's own folder (docs/FILES.md) the previews go to its Renders folder and the .blend carries its pictures and
+fonts inside. Run: blender -b --python build.py   (preview at style preview_scale; final via render_parallel.py)
 """
-import bpy, math, os, json, subprocess
+import bpy, math, os, json, subprocess, sys
 import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
-STYLE_DIR = os.path.join(ROOT, "style")
+STYLE_DIR = os.path.join(ROOT, "style")               # a scene in a video folder switches this to the video's own copy
+sys.path.insert(0, os.path.join(ROOT, "tools"))
+import project_files
 FFMPEG = next((p for p in ("/opt/homebrew/bin/ffmpeg", "/usr/local/bin/ffmpeg", "/usr/bin/ffmpeg") if os.path.exists(p)), "ffmpeg")
 
 # ---------------------------------------------------------------------------------------------- style
@@ -50,6 +53,35 @@ DEFAULT_STYLE = {                    # PLACEHOLDERS only (plain eases, neutral d
     "land_zoom": 1.05, "land_min_frames": 0,
     "background": None,                # file in style/ (image or video) shown behind everything, fixed to the camera
 }
+
+
+def places(out_dir):
+    """(preview folder, frames folder, cache folder) of a scene, and the style it is built with. In a video folder
+    all three are in Renders, so the scene folder only holds what is needed to make the scene again."""
+    global STYLE_DIR
+    STYLE_DIR = str(project_files.style_dir(out_dir))
+    v = project_files.scene_video(out_dir); up = os.path.dirname(out_dir)
+    if v:
+        return str(v.previews), str(v.work / os.path.basename(os.path.normpath(out_dir)) / "frames"), str(v.work / "_cache")
+    return os.path.join(up, "previews"), os.path.join(out_dir, "frames"), os.path.join(up, "_cache")
+
+
+def preview_file(out_dir, folder, old_name, suffix=".mp4"):
+    """the next free <scene>_r<n> in a video's Renders/Previews, else the name used in the kit's own project folder"""
+    p = project_files.output(out_dir, suffix=suffix, preview=True)
+    return str(p) if p else os.path.join(folder, old_name + suffix)
+
+
+def save_blend(path):
+    """save with absolute paths; in a video folder also pack pictures and fonts, so the file opens anywhere"""
+    bpy.ops.file.make_paths_absolute()
+    if project_files.scene_video(os.path.dirname(path)):
+        bpy.context.preferences.filepaths.save_version = 0             # no .blend1 copies in Project Files
+        try:
+            bpy.ops.file.pack_all()
+        except RuntimeError as e:                                       # clips cannot be packed; the FILES check covers them
+            print("MG3D_WARN not everything could be packed:", e)
+    bpy.ops.wm.save_as_mainfile(filepath=path, relative_remap=False)
 
 
 def load_style(path=None):
@@ -160,14 +192,14 @@ class Scene:
         # at: the scene's first frame on the edit timeline (marker frame) -> its sound is put under the preview
         # (tools/timeline_audio.py; audio=False leaves it silent, None = the project default)
         s.at, s.audio = at, audio
+        previews, s.frames, s.cache = places(out_dir)
         s.st = style if isinstance(style, dict) else load_style(style)
         s.W, s.H = s.st["W"], s.st["H"]
         s.D = s.W / 100.0 / 1.5               # 24 mm lens, 36 mm sensor: W/100 units wide at distance D
         s.Z = s.st["depth"]; s.CURVE = s.st["curves"]; s.TXT = s.st["txt_scale"]
         s.key, s.L, s.out = key, L, out_dir
-        s.prev = preview_dir or os.path.join(os.path.dirname(out_dir), "previews")
-        s.cache = os.path.join(os.path.dirname(out_dir), "_cache")
-        for d in (os.path.join(out_dir, "frames"), s.prev, s.cache):
+        s.prev = preview_dir or previews
+        for d in (out_dir, s.frames, s.prev, s.cache):
             os.makedirs(d, exist_ok=True)
         bpy.ops.wm.read_factory_settings(use_empty=True)
         sc = s.sc = bpy.context.scene
@@ -185,7 +217,7 @@ class Scene:
         sc.render.fps, sc.render.fps_base = (round(fps), 1.0) if abs(fps - round(fps)) < 1e-3 else (round(fps), round(fps) / fps)
         sc.frame_start, sc.frame_end = 0, L - 1
         sc.render.image_settings.file_format = "PNG"
-        sc.render.filepath = os.path.join(out_dir, "frames", "f_")
+        sc.render.filepath = os.path.join(s.frames, "f_")
         s.font = {}; s.safe_items = []; s.moves = []; s.rig = None; s.warn = []; s.bg_obj = None; s.entrances = []
         s.HIDE = s._mat("HIDDEN", color=(0, 0, 0, 1))[0]
         s.HIDE.node_tree.nodes["opacity"].outputs[0].default_value = 0.0
@@ -269,9 +301,12 @@ class Scene:
         if os.path.isabs(name):
             p = name
         else:
-            cands = [os.path.join(STYLE_DIR, name), os.path.join(STYLE_DIR, name + ".png"),
+            cands = [os.path.join(s.out, "assets", name), os.path.join(s.out, "assets", name + ".png"),
+                     os.path.join(STYLE_DIR, name), os.path.join(STYLE_DIR, name + ".png"),
                      os.path.join(ROOT, "references", "assets", name), os.path.join(ROOT, "references", "assets", name + ".png")]
             p = next((c for c in cands if os.path.exists(c)), cands[1])
+            if os.path.exists(p):
+                p = project_files.keep_asset(s.out, p)
         return bpy.data.images.load(p, check_existing=True)
 
     def _shadow_img(s, img, sigma_px, alpha):
@@ -699,8 +734,7 @@ class Scene:
                     for kp in fc.keyframe_points:
                         if kp.interpolation == "BEZIER":
                             kp.interpolation = "LINEAR"
-        bpy.ops.file.make_paths_absolute()
-        bpy.ops.wm.save_as_mainfile(filepath=os.path.join(s.out, f"{s.key}.blend"), relative_remap=False)
+        save_blend(os.path.join(s.out, f"{s.key}.blend"))
         bad = s.check_safe()
         peaks, change, world = s.measure_motion()
         ev = [m for m in s.moves if m[0] != "land"]
@@ -710,27 +744,25 @@ class Scene:
                "safe_violations": bad[:40], "n_safe_violations": len(bad)}
         if render:
             gpu_only(s.sc)
-            fr = os.path.join(s.out, "frames")
+            fr = s.frames
             for f in os.listdir(fr):
                 if f.endswith(".png"):
                     os.remove(os.path.join(fr, f))
             bpy.ops.render.render(animation=True)
             ps = s.st["preview_scale"]
-            mp4 = os.path.join(s.prev, f"{s.key}_{version}_{round(s.H * ps)}p.mp4")
+            mp4 = preview_file(s.out, s.prev, f"{s.key}_{version}_{round(s.H * ps)}p")
             fps = s.st["fps"]
             subprocess.run([FFMPEG, "-v", "error", "-y", "-framerate", str(fps), "-start_number", "0", "-i",
                             os.path.join(fr, "f_%04d.png"), "-frames:v", str(s.L), "-vf", ENC_H264] + h264_encoder()
                            + [mp4], check=True)
             try:
-                import sys
-                sys.path.insert(0, os.path.join(os.path.dirname(HERE), "tools"))
                 import timeline_audio
                 rep["audio"] = timeline_audio.apply(mp4, s.out, want=s.audio, at=s.at, log=lambda m: None)
             except Exception as e:                      # the preview itself is fine; say why it is silent
                 rep["audio"] = f"audio: none ({e})"
             sel = "+".join("eq(n\\,%d)" % f for f in np.linspace(0, s.L - 1, 6).astype(int))
             subprocess.run([FFMPEG, "-v", "error", "-y", "-i", mp4, "-vf", f"select='{sel}',scale=640:-1,tile=3x2",
-                            "-frames:v", "1", os.path.join(s.out, f"{s.key}_strip.jpg")], check=True)
+                            "-frames:v", "1", os.path.join(os.path.dirname(fr), f"{s.key}_strip.jpg")], check=True)
             rep["mp4"] = mp4
         json.dump(rep, open(os.path.join(s.out, "report.json"), "w"), indent=1, default=str)
         print("MG3D_REPORT", json.dumps(rep, default=str))

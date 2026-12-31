@@ -8,9 +8,10 @@ default once the project has timeline audio; pass --no-audio to a render to leav
 
 Setup (once per project):
   1. Export the timeline's full mix as one WAV from the timeline's first frame (Resolve: Deliver > Audio Only,
-     whole timeline) into project/audio/, e.g. project/audio/timeline.wav. Re-export after the edit changes.
-  2. Write project/timeline_audio.json:
-       {"file": "audio/timeline.wav",   path relative to this json (or absolute)
+     whole timeline) into the video's Project Files/Audio/ (docs/FILES.md), e.g. Audio/timeline.wav. Re-export after
+     the edit changes.
+  2. Write Project Files/timeline_audio.json (project/timeline_audio.json for a test inside the kit):
+       {"file": "Audio/timeline.wav",   path relative to this json (or absolute)
         "fps": 29.97,                   timeline frame rate (the "at" frames below count in it)
         "file_starts_at": 0,            timeline frame where the WAV begins (0 = exported from the first frame)
         "default": true}                renders get the sound unless told --no-audio

@@ -156,7 +156,10 @@ The style is now learned. Next time you open this copy, Claude already knows it.
 
 ## 7. Ask for an animation
 
-Tell Claude four things:
+First tell Claude **which project folder the video is in** (drag the folder into the chat). Everything for that video is
+saved there, not in the kit, so one kit can serve many videos.
+
+Then tell Claude four things:
 
 1. **What is being said** at that moment in the video.
 2. **How long** the animation is, and **when the important words are said**.
@@ -177,7 +180,13 @@ For bullet points, the kit [checks each row against the full passage](docs/LISTS
 
 ## 8. Get the finished video
 
-When it's ready, Claude tells you. The finished video is in your copy, in the folder **project → renders**.
+When it's ready, Claude tells you. The finished animation is in your video's project folder, in
+**Motion Graphics → Renders**.
+
+That folder has two parts:
+
+- **Project Files**: small. Everything needed to make the animations again. **Keep it.**
+- **Renders**: big. The finished animations and your review notes. You can delete these when the video is done.
 
 Drag it into your edit. Or, if Claude is connected to DaVinci Resolve, say **"Put it on the timeline."**
 
@@ -206,6 +215,18 @@ Then:
 
 ---
 
+## 10. Clean up when the video is done
+
+Type:
+
+> **Clean up this video.**
+
+Claude lists what stays and what goes, and waits for your yes. **Project Files** and the newest version of each
+animation stay. Older versions, notes and temporary files go to the Trash. If you want even more space, say **"remove
+the renders too"**. Later, **"bring the renders back"** makes them again from the project files, with the same names.
+
+---
+
 ## Things you can say
 
 | You want | Type |
@@ -222,6 +243,8 @@ Then:
 | Lock in an animation you like | "This one is approved." |
 | Change the look everywhere | "Make all the gold a bit darker." (or any look change) |
 | Redo all the videos after a change | "Re-render all the animations." |
+| Free up space after a video is done | "Clean up this video." |
+| Get deleted animations back | "Bring the renders back." |
 | Make it in real 3D, where the camera moves through the scene | "Make it in 3D." (Claude may ask to install Blender, a free 3D app) |
 | A filmed-looking 3D shot (lit scene, depth of field, haze): b-roll, a desk, a widget, a map | "Make a cinematic shot of ..." (attach a reference picture if you have one) |
 | Copy the timing of a clip you like (how fast things enter, how the camera moves) | "Make it move like this clip." (Claude measures the clip frame by frame) |

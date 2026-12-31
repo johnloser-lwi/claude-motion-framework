@@ -3,8 +3,8 @@
 
     python3 tools/check_scene.py <scene folder> [--approve]
 
-Scene folder: project/<scene> (HyperFrames: index.html) or project/blender/<scene> (Blender: <scene>.blend + report.json
-written by mg3d finish()). Needs <scene>/plan.json (see docs/REVIEW_WORKFLOW.md):
+Scene folder: <video folder>/Motion Graphics/Project Files/Scenes/<scene> (docs/FILES.md), or project/<scene> in the
+kit. HyperFrames has index.html, Blender <scene>.blend + report.json written by mg3d finish(). Needs <scene>/plan.json (see docs/REVIEW_WORKFLOW.md):
 
     {"length": 120,                                   frames
      "events": {"start": 0, "card": 12, "quote": 70}, on-screen events (first frame it appears) from the VO
@@ -16,13 +16,16 @@ written by mg3d finish()). Needs <scene>/plan.json (see docs/REVIEW_WORKFLOW.md)
 
 General rules (every style): PLAN, LINT, PEAK (each move fastest on its event), UNPLANNED (no camera move missing
 from the plan), STILL (no still frame), SAFE (title safe on every 2nd frame), APPROVED (an approved camera stays
-exactly as approved unless the note asks). Style rules come from style/checks.json and are only checked once the
+exactly as approved unless the note asks), FILES (a scene in a video folder uses nothing from outside that folder or
+from its Renders, so it can always be made again). Style rules come from style/checks.json and are only checked once the
 style sets them: ENTRANCE (entrance lengths per role), TEXTMODE (which text enters block / word by word), MAXMOVES.
 
 Writes <scene>/check.json (result + the input files' times, so any later edit makes it stale) and exits 0 on PASS.
 --approve (only when the user approves the scene): stores the camera as approved_camera.json.
 """
 import json, os, re, subprocess, sys, time
+
+import project_files
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PROJECT = os.path.join(ROOT, "project")
@@ -100,7 +103,7 @@ def inputs_of(d, kind):
         # Recheck after sync.sh, package updates or changes to style rules.
         for base, _, names in os.walk(os.path.join(d, "assets")):
             fs.extend(os.path.relpath(os.path.join(base, f), d) for f in names if not f.startswith("."))
-        fs += [os.path.relpath(path, d) for path in (os.path.join(ROOT, "style", "checks.json"),
+        fs += [os.path.relpath(path, d) for path in (os.path.join(project_files.style_dir(d), "checks.json"),
                                                     os.path.join(PROJECT, "package-lock.json"))]
     return {f: round(os.path.getmtime(os.path.join(d, f)), 3) for f in fs if os.path.exists(os.path.join(d, f))}
 
@@ -144,7 +147,7 @@ def main():
     d = os.path.abspath(args[0]); name = os.path.basename(d); k = kind_of(d)
     if k is None:
         print(f"{d}: not a scene folder (no index.html, .blend or build.py)"); sys.exit(2)
-    checks = load(os.path.join(ROOT, "style", "checks.json"), {})
+    checks = load(os.path.join(project_files.style_dir(d), "checks.json"), {})
     plan = load(os.path.join(d, "plan.json"))
     rules = []
 
@@ -199,7 +202,7 @@ def main():
             return finish(d, k, name, rules, None, approve)
         mpath = os.path.join(d, ".measure.json")
         r = subprocess.run(["node", os.path.join(ROOT, "tools", "measure_hf.cjs"), d, mpath, os.path.join(d, "plan.json"),
-                            os.path.join(ROOT, "style", "checks.json")], capture_output=True, text=True)
+                            os.path.join(project_files.style_dir(d), "checks.json")], capture_output=True, text=True)
         if r.returncode != 0:
             rule("LINT", False, "could not measure the scene: " + (r.stderr or r.stdout)[-600:])
             return finish(d, k, name, rules, None, approve)
@@ -260,6 +263,10 @@ def main():
     rule("STILL", not still, (f"{len(still)} still frames, first: {still[:8]}") if still else
          ("over the A-roll: holds allowed" if k == "bloodshot" and plan.get("over_aroll") is True else "every frame moves"))
     rule("SAFE", not unsafe, (f"{len(unsafe)} title-safe violations, first: " + ", ".join(f"{u['el']} f{u['frame']}" for u in unsafe[:5])) if unsafe else "inside title safe on every checked frame")
+    if project_files.scene_video(d):
+        bad = project_files.outside_files(d)
+        rule("FILES", not bad, ("copy these into the scene folder: " + "; ".join(bad[:6])) if bad else
+             "everything it uses is kept with the video")
     appr = load(os.path.join(d, "approved_camera.json"))
     if appr is not None:
         same = appr.get("camera") == cam_fp

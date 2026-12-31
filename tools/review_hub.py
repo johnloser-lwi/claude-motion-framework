@@ -20,6 +20,7 @@ import time
 import uuid
 from urllib.parse import urlsplit
 
+import project_files
 import review_server as engine
 from review_devices import Devices
 
@@ -38,7 +39,8 @@ PAGE_FILES = ("theme.css", "projects.css", "projects.js", "timeline.css", "timel
 # Everything a release is built from.
 FILES = (*(f"review/fonts/{name}" for name in FONT_FILES), *(f"review/{name}" for name in PAGE_FILES),
          "review/projects.html", "review/timeline.html", "review/pair.html", "review/MotionReview.icns",
-         "tools/review_server.py", "tools/review_hub.py", "tools/review_devices.py", "tools/timeline_review.py",
+         "tools/review_server.py", "tools/project_files.py", "tools/review_hub.py", "tools/review_devices.py",
+         "tools/timeline_review.py",
          "tools/review_address.py")
 ADDRESS_AGENT = "local.motionkit.review-address"
 
@@ -423,6 +425,7 @@ def ensure(port):
 def launch():
     parser = argparse.ArgumentParser(description="Connect to your local Motion Review server")
     parser.add_argument("--root", action="append", help="Review folder, repeat in stable order")
+    parser.add_argument("--project", help="The video's own project folder (docs/FILES.md). Reviews its Renders folder")
     parser.add_argument("--timeline", type=Path)
     parser.add_argument("--name")
     parser.add_argument("--allow-cpu-preview", action="store_true")
@@ -438,7 +441,14 @@ def launch():
     action.add_argument("--list", action="store_true")
     action.add_argument("--unregister", metavar="PROJECT_ID")
     args = parser.parse_args()
+    if args.project and args.root:
+        parser.error("Use --project or --root, not both")
     try:
+        video = project_files.get(args.project) if args.project else None
+        if video:
+            project_files.remember(video)
+            video.renders.mkdir(exist_ok=True)
+            args.name = args.name or video.title
         runtime = ensure(args.port)
         base = f"http://{engine.LOCAL_NAME}" if address_ready() else f"http://127.0.0.1:{runtime['port']}"
         if args.install_address or args.remove_address:
@@ -461,7 +471,7 @@ def launch():
             return
         url = base + "/"
         if not args.dashboard:
-            roots = args.root or [p for p in (BASE/"project/renders", BASE/"project/blender/previews") if p.is_dir()]
+            roots = args.root or ([video.renders] if video else None) or [p for p in (BASE/"project/renders", BASE/"project/blender/previews") if p.is_dir()]
             body = dict(kit=str(BASE), roots=[str(Path(p).expanduser().resolve()) for p in roots],
                         name=args.name, cpu=args.allow_cpu_preview,
                         config=str(args.timeline.resolve()) if args.timeline else None)

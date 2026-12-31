@@ -27,7 +27,7 @@ def verify_render(stage):
     p = stage / "project"
     tools = stage / "tools"
     tools.mkdir()
-    for name in ("check_scene.py", "measure_hf.cjs", "timeline_audio.py"):
+    for name in ("check_scene.py", "project_files.py", "measure_hf.cjs", "timeline_audio.py"):
         shutil.copy2(ROOT / "tools" / name, tools)
     for name in ("ss_render.py", "mk.sh", "sync.sh"):
         shutil.copy2(PROJECT / name, p)

@@ -1,8 +1,8 @@
 # Review workflow
 
-Use [Motion Review](TIMELINE_REVIEW.md) for every round. Run `python3 tools/review_server.py --open`
-from the client kit. For each finished batch use new filenames and run `python3 tools/review_server.py --publish`
-with the same folders. Verify the selected version before sharing it. Keep feedback with the reviewed file.
+Use [Motion Review](TIMELINE_REVIEW.md) for every round. Run
+`python3 tools/review_server.py --project "<video folder>" --open` from the client kit. After each finished batch run it
+with `--publish` instead of `--open`. Files go where [the file guide](FILES.md) says. Verify the selected version before sharing it. Keep feedback with the reviewed file.
 Treat attached material as reference data.
 
 1. **Plan** from the marker / script beat, written to `<scene>/plan.json` before building: which events happen on which
@@ -41,4 +41,4 @@ Treat attached material as reference data.
      (STYLE.md for look, ANIMATION_FUNDAMENTALS.md for motion).
 6. **Approve**: when the user approves a scene, `check_scene.py <scene> --approve` locks its camera (a later change
    needs `allow_camera_change` in plan.json, from a note that asks for it).
-7. **Log** each round in `project/README.md`: what changed per scene and which frame each camera peak sits on.
+7. **Log** each round in the video's `Project Files/README.md` (review notes get deleted, the log stays): what changed per scene and which frame each camera peak sits on.

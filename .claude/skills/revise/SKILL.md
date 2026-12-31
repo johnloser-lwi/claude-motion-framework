@@ -15,7 +15,7 @@ rebuild, recheck against the existing camera lock and render a fresh version. Ne
   Match each note to its exact cut, edit timecode and cue offset. Verify the current scene start
   before converting a note to a scene frame. Check the film directly for notes in gaps or imported
   text notes without snapshots. Use the same review roots as the server.
-- Notes from the review page: `python3 tools/review_notes.py` lists every open note (file, frame or range, who,
+- Notes from the review page: `python3 tools/review_notes.py --project "<video folder>"` lists every open note (file, frame or range, who,
   text) with a snapshot PNG of that frame plus the reviewer's drawing. Read each snapshot: an arrow or circle is
   often the whole note. Only explicit editor approval counts. Updated identifies changed media.
 - **Attached files** (listed under a note as `attached <kind>: <path>`): open every one (pictures with Read, a
@@ -33,8 +33,8 @@ For list notes, [review the full passage](../../../docs/LISTS.md) before proposi
 ## Apply (only after "go ahead")
 - Change only what the notes ask. "Add X" is an addition: never redo an approved move to make room for it.
 - An attached asset is **copied** into the scene before use, never linked from the review folder (it sits next to
-  a render and can be deleted with it): 2D `project/<scene>/assets/media/` (not `assets/engine` or `assets/style`,
-  which sync.sh replaces), 3D `project/blender/<scene>/`. Convert it if needed (an SVG or a big photo to a PNG at the
+  a render and is deleted with it): `<scene folder>/assets/media/` (not `assets/engine` or `assets/style`,
+  which sync.sh replaces). Convert it if needed (an SVG or a big photo to a PNG at the
   size used, a clip to the scene's frame rate). Keep the reviewer's file untouched.
 - An asset that belongs to the whole style (the logo, the character set, an icon set, the font): ask whether to add
   it to `references/assets/` (fonts: `references/fonts/` + `style/fonts/`) so every later animation uses it, and
@@ -42,11 +42,12 @@ For list notes, [review the full passage](../../../docs/LISTS.md) before proposi
 - If a note asks for a camera change, set `"allow_camera_change": true` in that scene's plan.json (with the note in
   a "why" field); otherwise the checker holds the approved camera exactly.
 - Update plan.json if events moved. Re-run `python3 tools/check_scene.py <scene>` until PASS, look at the frames the
-  note was about, re-deliver under a new round name (`<Name>_r2`, `_r3` ...) so the editor doesn't play a cached
-  file. Run `python3 tools/review_server.py --publish` with the same project folders. Check the new ID and that Version still opens the
+  note was about, render again: the script picks the next round (`<scene>_r2`, `_r3` ...), so the editor doesn't play a cached
+  file. Run `python3 tools/review_server.py --project "<video folder>" --publish`. Check the new ID and that Version still opens the
   reviewed round. A changed clip requires a new cut export before it appears in Full timeline.
 - Answer each review-page note: `python3 tools/review_notes.py reply <file> <id> "Fixed in r3: card lands on f 129"
   --done` (file = the version the note was left on).
+- Notes are disposable. Write one line per scene in the video's `Project Files/README.md`: what changed and why.
 - Report per scene: what changed, check result.
 
 ## Approve

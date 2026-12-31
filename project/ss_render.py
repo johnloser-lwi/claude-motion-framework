@@ -10,24 +10,27 @@ Sound: the timeline's own audio under the scene's span is added by default once 
 timeline_audio.json and the scene's plan.json has "at" (tools/timeline_audio.py). --no-audio leaves it silent,
 --audio asks for it even when the project default is off.
 
-usage: ss_render.py SCENE OUT_BASENAME [--fps 30000/1001] [--work DIR] [--audio | --no-audio]
+A scene in a video's own folder (docs/FILES.md) is given by its full path. Leave OUT_BASENAME out there: the render
+goes to that video's Renders folder as <scene>_r1, _r2 ...
+
+usage: ss_render.py SCENE [OUT_BASENAME] [--fps 30000/1001] [--work DIR] [--audio | --no-audio]
 """
 import argparse, re, shutil, subprocess, sys, tempfile
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 ap = argparse.ArgumentParser()
-ap.add_argument("scene"); ap.add_argument("out")
+ap.add_argument("scene"); ap.add_argument("out", nargs="?")
 ap.add_argument("--fps", default="30000/1001")
-ap.add_argument("--work", default=str(HERE / "_ss"))
+ap.add_argument("--work", help="scratch folder")
 ap.add_argument("--audio", dest="audio", action="store_true", default=None, help="add the timeline audio")
 ap.add_argument("--no-audio", dest="audio", action="store_false", help="leave the render silent")
 a = ap.parse_args()
 
-if Path(a.scene).name != a.scene or a.scene in ("", ".", "..") or Path(a.out).name != a.out:
-    ap.error("Use a scene folder name and output basename without paths.")
-src = HERE / a.scene
-sys.path.insert(0, str(HERE.parent / "tools")); import check_scene             # RULE GATE: no delivery before PASS
+src = (HERE / a.scene).resolve()                          # a full path stays as it is
+if src in (HERE, *HERE.parents) or not (src / "index.html").is_file():
+    ap.error("Give a scene folder that has an index.html.")
+sys.path.insert(0, str(HERE.parent / "tools")); import check_scene, project_files             # RULE GATE: no delivery before PASS
 ok, msg = check_scene.gate(str(src))
 if not ok:
     print("RENDER REFUSED:", msg); sys.exit(3)
@@ -35,12 +38,22 @@ try:
     cli = check_scene.hyperframes()
 except RuntimeError as exc:
     sys.exit(str(exc))
-scratch = Path(a.work).resolve()
-if scratch == src.resolve() or src.resolve() in scratch.parents:
+video = project_files.scene_video(src)
+try:
+    out = project_files.output(src, a.out)
+except ValueError as exc:
+    ap.error(str(exc))
+if not out:
+    if not a.out or Path(a.out).name != a.out:
+        ap.error("Give the output a name without a path.")
+    out = HERE / "renders" / (a.out + ".mov")
+    out.parent.mkdir(exist_ok=True)
+scratch = Path(a.work or (video.work if video else HERE / "_ss")).resolve()
+if scratch == src or src in scratch.parents:
     ap.error("The scratch folder must be separate from the scene.")
 scratch.mkdir(parents=True, exist_ok=True)
 job = tempfile.TemporaryDirectory(dir=scratch)
-work = Path(job.name) / a.scene
+work = Path(job.name) / src.name
 shutil.copytree(src, work, ignore=shutil.ignore_patterns("node_modules", ".hyperframes", "renders"))
 
 p = work / "index.html"
@@ -62,8 +75,6 @@ s = s[:m.start()] + tag + '<div id="ss">' + s[m.end():close] + "</div></div>" + 
 p.write_text(s)
 
 raw = work / "raw_2x.mov"
-(HERE / "renders").mkdir(exist_ok=True)
-out = HERE / "renders" / (a.out + ".mov")
 r = subprocess.run([cli, "render", str(work), "-f", a.fps, "-q", "delivery", "--format", "mov",
                     "-o", str(raw)], cwd=HERE, capture_output=True, text=True)
 if r.returncode != 0 or not raw.exists():
@@ -76,4 +87,6 @@ n = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v", "-count_fr
 job.cleanup()
 import timeline_audio
 snd = timeline_audio.apply(str(out), str(src), want=a.audio, log=lambda m: None)
-print(f"{a.scene} -> {out.name}: {n}  {snd}")
+project_files.record(src, out, "project/ss_render.py",
+                     ["--fps", a.fps] + ([] if a.audio is None else ["--audio" if a.audio else "--no-audio"]))
+print(f"{src.name} -> {out}: {n}  {snd}")

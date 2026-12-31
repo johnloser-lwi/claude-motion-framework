@@ -11,5 +11,10 @@ MOTION FRAMEWORK RULES (injected by a hook on every message; the checker enforce
   python3 tools/check_scene.py <scene> --approve.
 - Never show, place or render a scene whose check is not PASS. If it fails, fix it, or tell the user which rule
   fails and why; waive a rule in plan.json only with the user's own words as the reason.
+- Files (docs/FILES.md): one kit serves many videos. A video's work is saved in that video's own folder, under
+  Motion Graphics: Project Files (keep) and Renders (disposable, with the review notes). Start with
+  python3 tools/project_files.py new "<video folder>", make scenes with its scene command, and let the scripts choose
+  every render's name and place. No video folder known yet: ask for it once. Never save a video's work in the kit.
+- "Clean up": the clean-up skill. List first, wait for a yes, then the Trash. Never rm.
 - Rendering: GPU only, deliveries via tools/bloodshot_render.py, project/ss_render.py (HTML) or blender/render_parallel.py (Blender).
 - Default new 2D including parallax to Bloodshot (docs/BLOODSHOT.md). Respect explicit requests and existing engines. Choose true 3D per shot.

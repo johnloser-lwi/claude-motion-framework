@@ -2,7 +2,7 @@
 (.claude/skills/cinema-shot). Style-agnostic: colours are palette tokens or hex, fonts are style roles or paths.
 
     import sys; sys.path.insert(0, "<framework>/blender"); import cine
-    sh = cine.Shot("desk_reveal", L=150, out_dir="<framework>/project/blender/desk_reveal")
+    sh = cine.Shot("desk_reveal", L=150, out_dir=os.path.dirname(os.path.abspath(__file__)))   # the shot's own folder
     sh.world("ground", 0.15)
     paper = sh.mat("paper", "#f4f1ea", rough=0.8, noise_bump=0.05)
     sh.box("page", (2, 2.8, 0.004), (0, 0, 0.002), paper)
@@ -23,15 +23,16 @@ import numpy as np
 import mg3d
 from mg3d import bez, peak_frac, hex_lin, gpu_only, ENC_H264, FFMPEG
 
-STYLE_FONTS = os.path.join(mg3d.STYLE_DIR, "fonts")
 
 
 class Shot:
     def __init__(s, key, L, out_dir, style=None, samples=16, view="AgX"):
         """view "AgX" (default) rolls highlights off like film; "Standard" keeps palette hexes exact (cut with flat MGs)"""
+        s.prev, s.frames, _ = mg3d.places(out_dir)          # in a video folder: its Renders folder (docs/FILES.md)
+        s.stills = s.prev if mg3d.project_files.scene_video(out_dir) else os.path.join(out_dir, "stills")
         s.st = style if isinstance(style, dict) else mg3d.load_style(style)
         s.key, s.L, s.out = key, L, out_dir
-        os.makedirs(os.path.join(out_dir, "stills"), exist_ok=True); os.makedirs(os.path.join(out_dir, "frames"), exist_ok=True)
+        os.makedirs(out_dir, exist_ok=True); os.makedirs(s.stills, exist_ok=True); os.makedirs(s.frames, exist_ok=True)
         bpy.ops.wm.read_factory_settings(use_empty=True)
         sc = s.sc = bpy.context.scene
         sc.render.engine = "CYCLES"
@@ -46,7 +47,7 @@ class Shot:
         c.max_bounces = 8; c.sample_clamp_indirect = 5.0
         sc.render.use_persistent_data = True
         sc.render.image_settings.file_format = "PNG"
-        sc.render.filepath = os.path.join(out_dir, "frames", "f_")
+        sc.render.filepath = os.path.join(s.frames, "f_")
         sc.view_settings.view_transform = view; sc.view_settings.look = "None"
         s.gpus = gpu_only(sc)
         if not s.gpus:
@@ -64,7 +65,7 @@ class Shot:
 
     def font(s, role_or_path):
         f = s.st["fonts"].get(role_or_path, role_or_path)
-        p = f if os.path.isabs(f) else os.path.join(STYLE_FONTS, f)
+        p = f if os.path.isabs(f) else os.path.join(mg3d.STYLE_DIR, "fonts", f)
         if not os.path.exists(p):
             s.warn.append(f"font '{role_or_path}' not found: Blender's built-in font used (PLACEHOLDER)")
             return bpy.data.fonts.get("Bfont Regular") or bpy.data.fonts.load("<builtin>")
@@ -285,20 +286,19 @@ class Shot:
     def finish(s, still_frame=None, render_preview=False, version="c1"):
         """save <key>.blend (absolute paths), write report.json (camera peaks, still frames, title safe of text and
         anything with ob['safe']), render a preview still at still_frame and, if asked, the preview animation"""
-        bpy.ops.file.make_paths_absolute()
-        bpy.ops.wm.save_as_mainfile(filepath=os.path.join(s.out, f"{s.key}.blend"), relative_remap=False)
+        mg3d.save_blend(os.path.join(s.out, f"{s.key}.blend"))
         rep = measure(s.sc, s.st)
         rep.update(key=s.key, warnings=s.warn + rep.get("warnings", []), moves=s.moves[1:])
         if still_frame is not None:
-            s.sc.frame_set(still_frame); s.sc.render.filepath = os.path.join(s.out, "stills", f"{s.key}_{version}_f{still_frame}")
+            s.sc.frame_set(still_frame); s.sc.render.filepath = mg3d.preview_file(s.out, s.stills, f"{s.key}_{version}_f{still_frame}", ".png")[:-4]
             bpy.ops.render.render(write_still=True); rep["still"] = s.sc.render.filepath + ".png"
         if render_preview:
-            fr = os.path.join(s.out, "frames")
+            fr = s.frames
             for f in os.listdir(fr):
                 if f.endswith(".png"): os.remove(os.path.join(fr, f))
             s.sc.render.filepath = os.path.join(fr, "f_"); bpy.ops.render.render(animation=True)
-            prev = os.path.join(os.path.dirname(s.out), "previews"); os.makedirs(prev, exist_ok=True)
-            mp4 = os.path.join(prev, f"{s.key}_{version}_{s.sc.render.resolution_y}p.mp4")
+            os.makedirs(s.prev, exist_ok=True)
+            mp4 = mg3d.preview_file(s.out, s.prev, f"{s.key}_{version}_{s.sc.render.resolution_y}p")
             subprocess.run([FFMPEG, "-v", "error", "-y", "-framerate", str(s.st["fps"]), "-start_number", "0", "-i",
                             os.path.join(fr, "f_%04d.png"), "-frames:v", str(s.L), "-vf", ENC_H264, "-c:v", "libx264", "-crf", "18", mp4], check=True)
             rep["mp4"] = mp4

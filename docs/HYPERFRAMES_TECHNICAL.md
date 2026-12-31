@@ -1,5 +1,9 @@
 # HyperFrames technical guide
 
+**For a video** make the scene with `python3 tools/project_files.py scene "<video folder>" <scene> --engine html` and give
+`check_scene.py`, `sync.sh` and `ss_render.py` its full path, without an output name ([file guide](FILES.md)). The `project/`
+paths below describe tests inside the kit.
+
 HyperFrames renders a local HTML page with a seekable GSAP timeline. [Setup](SETUP.md) selects current stable
 releases and tests them. The kit's `project/package.json` and lockfile record its actual renderer versions.
 
@@ -129,7 +133,7 @@ Plain 1x renders stair-step diagonals (they crawl under zooms), and H.264 4:2:0 
 cd project && python3 ss_render.py <scene> <OutName> [--fps 30000/1001]   # -> renders/<OutName>.mov
 ./ss_all.sh
 ```
-It copies the scene to `_ss/`, doubles the page (read from the root's `data-width/height`) with the layout inside a
+It copies the scene to a temporary folder (`Renders/_work`, or `_ss/` in the kit), doubles the page (read from the root's `data-width/height`) with the layout inside a
 `scale(2)` wrapper, renders ProRes 4444, then lanczos-downscales to ProRes 4444 `yuva444p10le` (alpha kept). The
 scene's own index.html is not touched. Never deliver a 1x H.264 render; drafts are for layout only. Renders run one at
 a time; run long batches in the background.
@@ -140,8 +144,8 @@ Every render (ss_render.py, render_parallel.py, mg3d previews) gets the edit's o
 the user can judge timing by ear on the review page: `tools/timeline_audio.py` cuts the project's timeline WAV from
 the scene's `at` frame (plan.json) for exactly the render's length (silence after the WAV ends) and muxes it without
 touching the picture (PCM in .mov, AAC in .mp4). Setup once per project: export the timeline's full mix as a WAV
-from its first frame into `project/audio/`, then write `project/timeline_audio.json`:
-`{"file": "audio/timeline.wav", "fps": 29.97, "file_starts_at": 0, "default": true}`. Re-export the WAV after the
+from its first frame into the video's `Project Files/Audio/`, then write `Project Files/timeline_audio.json`:
+`{"file": "Audio/timeline.wav", "fps": 29.97, "file_starts_at": 0, "default": true}`. Re-export the WAV after the
 edit changes. Per render: `--no-audio` leaves it silent, `--audio` forces it when the default is off. Add or remove
 the sound on an existing file: `python3 tools/timeline_audio.py <video> [--at FRAME] [--strip]`. A render that can't
 get its sound (no config, no `at`) is still delivered, silent, and the render line says why.

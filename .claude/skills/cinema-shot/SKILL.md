@@ -12,6 +12,8 @@ prove it with one still, then render.** The design craft comes from the cinema-s
 build, checks and rendering are this framework's (`blender/cine.py`, `tools/check_scene.py`, `blender/render_parallel.py`).
 
 ## 0. Read first
+- Make the shot folder in the video's own project folder ([where files go](../../../docs/FILES.md)):
+  `python3 tools/project_files.py scene "<video folder>" <shot> --engine blender`. It is `<shot folder>` and `D` below.
 - `style/STYLE.md` + `style/blender.json`: the style pack decides palette, fonts, camera curves, format (W x H, fps).
   Recipes and the reference frame decide the subject, light and finish; the style pack wins on colour and type.
 - `docs/BLENDER_TECHNICAL.md` §10 (cinema shots: rig, API, checks, render numbers).
@@ -34,7 +36,7 @@ Animation: each beat with its FRAME (the first frame of the word it illustrates)
 Camera: each move, which beat it peaks on (push / orbit / truck)
 Lighting: key, rim, fill, practicals, haze      Finish: grade, bloom, grain (very low), vignette
 ```
-`project/blender/<shot>/plan.json` holds the same timing: `{"length": L, "events": {...}, "camera": [{"name": "in", "peak_on": "<event>"}]}`.
+`<shot folder>/plan.json` holds the same timing: `{"length": L, "events": {...}, "camera": [{"name": "in", "peak_on": "<event>"}]}`.
 
 | The user wants | Read |
 |---|---|
@@ -50,7 +52,7 @@ Lighting: key, rim, fill, practicals, haze      Finish: grade, bloom, grain (ver
 The first four were rendered and fixed until they worked; the last four are untested (expect one more fix round).
 Nothing fits: `references/rescue-guide.md` (shot-structure table + seven questions).
 
-## 3. Build: `project/blender/<shot>/build.py`
+## 3. Build: `<shot folder>/build.py`
 ```python
 import sys, os; sys.path.insert(0, "<framework>/blender"); import cine
 D = os.path.dirname(os.path.abspath(__file__))
@@ -61,14 +63,14 @@ sh.camera((0, -6, 3), (0, 0, 0.3), lens=50, fstop=2.8)   # aims at CAM_TARGET, f
 sh.push("in", peak=40, delta=(0, 1.5, -0.6))             # fastest on frame 40 (the event)
 sh.orbit("turn", peak=100, degrees=15)                   # around the target; put after pushes
 sh.draw_on(line, at=40); sh.pop(card, at=80); sh.show_from(ob, 60)
-sh.finish(still_frame=<hero frame>)                      # .blend + report.json + stills/<shot>_c1_f<N>.png
+sh.finish(still_frame=<hero frame>)                      # .blend + report.json + a still in Renders/Previews
 ```
-Run: `/Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup -P project/blender/<shot>/build.py`.
+Run: `/Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup -P "<shot folder>/build.py"`.
 Build in order: assets and layout, materials, light, camera, element animation, finish. Every move is keyed on the
 timeline (scrubbable). Text objects are kept inside title safe by the checker; mark other must-read objects `ob["safe"] = True`.
 
 ## 4. Check, then one still
-1. `python3 tools/check_scene.py project/blender/<shot>` until PASS (plan, every move fastest on its event, nothing
+1. `python3 tools/check_scene.py "<shot folder>"` until PASS (plan, every move fastest on its event, nothing
    still, title safe, no unplanned moves).
 2. Look at the still yourself next to the reference, point by point: layout, every word, light direction and each
    named light, finish (grain low, bloom soft, no fireflies, no strips). Big change in the shot (wide -> pushed in,
@@ -78,8 +80,8 @@ timeline (scrubbable). Text objects are kept inside title safe by the checker; m
 ## 5. Render (GPU only)
 - Time one frame at final settings first; tell the user the estimate. Over ~3 h: lower samples, thin volumes,
   fewer bounces; resolution last and only with the user's OK.
-- Preview animation: `sh.finish(still_frame=N, render_preview=True)` -> `project/blender/previews/<shot>_c1_<h>p.mp4`.
-- Final: `python3 blender/render_parallel.py project/blender/<shot>/<shot>.blend --procs 1 --cycles <spp> --out <dir>`
+- Preview animation: `sh.finish(still_frame=N, render_preview=True)` -> the video's `Renders/Previews/<shot>_r1.mp4`.
+- Final: `python3 blender/render_parallel.py "<shot folder>/<shot>.blend" --procs 1 --cycles <spp>`
   (heavy Cycles already fills the GPU: 1-2 processes; light shots 2). It refuses unchecked or changed scenes,
   enables only GPU devices, encodes ProRes 422 HQ and deletes the frames. Never `blender -b x.blend -a`.
 - Report every file's full path, the render time, and anything that differs from the approved still.

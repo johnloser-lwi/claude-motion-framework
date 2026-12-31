@@ -16,10 +16,15 @@ blender/
   rf.py              final render of one saved .blend (GPU only, resolution x scale, pixel compositor values scaled)
   render_parallel.py final render of many scenes, N Blender processes at once, ProRes + verification
 style/blender.json   the learned 3D values (palette, fonts, depths, curves, shadows, entrance, safe margins)
-project/blender/<scene>/build.py -> <scene>.blend, report.json, <scene>_strip.jpg, frames/
-project/blender/previews/<scene>_<round>_<h>p.mp4     review previews (H.264, Rec.709 tags)
-project/renders/<scene>_full.mov                      deliveries (ProRes 422 HQ)
+In the video's own folder, under Motion Graphics (docs/FILES.md):
+Project Files/Scenes/<scene>/build.py -> <scene>.blend (pictures and fonts packed inside), report.json
+Renders/Previews/<scene>_r1.mp4                       review previews (H.264, Rec.709 tags)
+Renders/<scene>_r1.mov                                deliveries (ProRes 422 HQ)
+Renders/_work/                                        frames, contact strip, shadow cache (temporary)
 ```
+
+Make the folder with `python3 tools/project_files.py scene "<video folder>" <scene> --engine blender`. A test inside the kit
+uses `project/blender/<scene>/`, `project/blender/previews/` and `--out project/renders` instead.
 
 Needs Blender 4.2+ (tested on 5.3), ffmpeg/ffprobe, python3. macOS path:
 `/Applications/Blender.app/Contents/MacOS/Blender`. If Blender is missing, say so in one plain sentence and ask
@@ -88,7 +93,7 @@ before installing.
 1. `build.py` per scene: content, then composition at the settled view, then camera, then `s.finish()`.
    Run `Blender -b --python build.py > build.log 2>&1`.
 2. Write `plan.json` first (events + every camera move by name, incl. `land`), then after the build run
-   `python3 tools/check_scene.py project/blender/<scene>`: it reads report.json (measured peaks, still frames from
+   `python3 tools/check_scene.py "<scene folder>"`: it reads report.json (measured peaks, still frames from
    every keyed value, title safe, entrances) and must PASS. Also read `warnings` in report.json (placeholder fonts,
    a move before frame 0).
 3. Look at `<scene>_strip.jpg` and at frames around every event. **Measure** composition on rendered frames
@@ -104,7 +109,7 @@ colour shift (green tint).
 **Finals (only after the user approves all the animation):** render from the **saved .blend files**, never rebuild.
 
 ```bash
-python3 blender/render_parallel.py project/blender --procs 6 --out project/renders
+python3 blender/render_parallel.py "<video folder>/Motion Graphics/Project Files/Scenes" --procs 6 --fps <edit rate>
 ```
 
 - `rf.py` multiplies `resolution_percentage` by `--scale` (2 from a 50 % preview; same framing as approved; building
@@ -158,7 +163,7 @@ the timeline (textures, overlays) are not baked; before a final render check the
 ## 10. Cinematic shots (blender/cine.py, skill cinema-shot)
 
 Flat MGs (sections 1-7) are emission planes in EEVEE where only the camera moves. A cinematic shot is a lit scene:
-Cycles, real materials, depth of field, haze, objects that animate. Same folder layout (`project/blender/<shot>/`
+Cycles, real materials, depth of field, haze, objects that animate. Same folder layout (`Scenes/<shot>/`
 with plan.json, build.py, <shot>.blend, report.json, stills/), same checker, same final render.
 
 - **Units:** metres, not design pixels. Build the set at real size (a page 0.21 x 0.297, or scaled up x10 for

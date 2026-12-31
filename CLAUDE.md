@@ -11,8 +11,13 @@ is said, pacing, sync, sound) from their finished videos, then build motion grap
 This folder is an **empty framework**: the engines, the study tools and the fundamentals are here, the **style** is
 not. The style is learned from references the user provides.
 
+**One kit serves many videos.** A video's work is saved in that video's own project folder, never in the kit:
+`Motion Graphics/Project Files` (keep) and `Motion Graphics/Renders` (disposable, with the review notes). Follow
+[where files go](docs/FILES.md) for every scene, render, review and clean-up. In the paths below, a video's scenes are in
+`Project Files/Scenes/<scene>` and its deliveries in `Renders`.
+
 **Workflows are skills** in `.claude/skills/`: `make-mg` (plan → build → check → deliver), `revise` (notes, "go
-ahead", approval), `learn-style`, `cinema-shot` (lit Blender shots). Use them. **Hooks** in `.claude/settings.json` put the core rules in front of you on
+ahead", approval), `learn-style`, `cinema-shot` (lit Blender shots), `clean-up` (free space, keep what matters). Use them. **Hooks** in `.claude/settings.json` put the core rules in front of you on
 every message, remind you to re-check edited scenes, block delivery renders outside the gated scripts and stop you
 ending a turn with an unchecked scene. Never work around them.
 
@@ -41,7 +46,9 @@ something on their machine is missing, say what it is in one plain sentence and 
      - has files: learn-style skill (`docs/STYLE_LEARNING.md`: intake, measure with the tools, study tracks in
        parallel agents per `docs/study/`, merge into the style pack, test, approval).
    - **Present**: the style is learned. Read it, then build with it.
-4. Follow `docs/REVIEW_WORKFLOW.md` for every build and revision (the make-mg and revise skills walk it).
+4. Know the video's project folder before the first scene (the user names it, or it is where the footage and edit are;
+   ask once if unclear) and run `python3 tools/project_files.py new "<video folder>"`.
+5. Follow `docs/REVIEW_WORKFLOW.md` for every build and revision (the make-mg and revise skills walk it).
 
 The user's phrases (from README.md) map to:
 - "Learn the style in references." / "study how this editor edits" -> learn-style skill (docs/STYLE_LEARNING.md
@@ -55,25 +62,28 @@ The user's phrases (from README.md) map to:
   ss_render.py. If they never said, ask once before the first MG.
 - "The style is approved." -> write the date into style/STYLE.md ("Approved by the user on"), then build with it.
 - "Make an animation called X, N seconds ... the word ... at about 1 second" -> convert seconds/timecodes to frames
-  yourself; scene folder name = X in snake_case; make-mg skill: plan.json, build, check_scene.py PASS,
+  yourself; scene name = X in snake_case, made with
+  `tools/project_files.py scene`; make-mg skill: plan.json, build, check_scene.py PASS,
   inspect preview frames and use the checked renderer for that engine.
-  Tell them it is ready in project > renders, in plain words.
+  Tell them it is ready in the video's folder, in Motion Graphics > Renders, in plain words.
 - "Make the animation for the yellow marker at <timecode>" -> read the marker, length and words from Resolve.
 - "Put it on the timeline." -> HYPERFRAMES_TECHNICAL.md section 7.
 - For transcript navigation, [prepare Script Sync](docs/TIMELINE_REVIEW.md#script-sync) from the exact cut. Check `GET api/script-flags?id=<encoded media id>` from the project URL on every revision and before editing. Use the reviewed version’s latest flags separately from comments. An empty list withdraws earlier flags. Wait for editing approval.
 - Follow [Motion Review](docs/TIMELINE_REVIEW.md) for every cut, region, clip and still.
-  Run `python3 tools/review_server.py --open` from the client kit. Keep all media and notes local to it.
-  Publish new round names with `python3 tools/review_server.py --publish` and verify the returned IDs.
+  Run `python3 tools/review_server.py --project "<video folder>" --open` from the client kit. Keep all media and notes local to it.
+  Publish new round names with the same command and `--publish` instead of `--open`, and verify the returned IDs.
   Use the same ordered roots. The launcher handles registration, discovery and startup. Never guess ports.
 - "Render it without sound." / "with sound" -> `--no-audio` / `--audio` on that render (ss_render.py,
   render_parallel.py, mg3d `Scene(audio=...)`). Default: every render carries the timeline's own sound from the
   scene's `at` frame (tools/timeline_audio.py, setup in docs/HYPERFRAMES_TECHNICAL.md 6). Before the first MG of a
-  project, export the timeline audio (or ask the user to) and write project/timeline_audio.json.
-- "I left notes on the review page." -> `python3 tools/review_notes.py`: read every open note AND look at its
+  video, export the timeline audio (or ask the user to) into Project Files/Audio and write Project Files/timeline_audio.json.
+- "I left notes on the review page." -> `python3 tools/review_notes.py --project "<video folder>"`: read every open note AND look at its
   snapshot PNG (the reviewer's drawing is often the note) AND open every attached file (logo, icons, character, font,
   photo, clip: the assets they want used, or an example of what they mean); restate them (revise skill).
 - "go ahead" -> apply the collected review notes.
-- "Re-render all the animations." -> use tools/bloodshot_render.py per Bloodshot scene, project/ss_all.sh for HTML (3D: blender/render_parallel.py, docs/BLENDER_TECHNICAL.md 7).
+- "Re-render all the animations." -> `python3 tools/project_files.py render "<video folder>"` (every engine, saved settings).
+- "Clean up." / "This video is finished." / "Free some space." -> clean-up skill (docs/FILES.md): list, wait for a yes, Trash.
+- "Bring the renders back." -> `python3 tools/project_files.py render "<video folder>" --missing`.
 - "With parallax" -> Bloodshot depth groups. For true 3D select per shot. When Blender fits, use blender/mg3d.py (docs/BLENDER_TECHNICAL.md): preview at
   half size for review, full-size finals with render_parallel.py only after the user approves the animation.
 - "Make a cinematic shot of X." / "a Blender shot" / "3D b-roll" -> cinema-shot skill (blender/cine.py, docs/BLENDER_TECHNICAL.md 10):
@@ -89,7 +99,8 @@ For agents without Claude hooks, [AGENTS.md](AGENTS.md) lists the equivalent ste
 
 ## Make a scene
 
-Start with [Bloodshot](docs/BLOODSHOT.md). The following commands apply only to HyperFrames.
+Start with [Bloodshot](docs/BLOODSHOT.md). For a video, make and render every scene with the
+[commands in the file guide](docs/FILES.md#working-in-a-video-folder). The following apply only to HyperFrames tests inside the kit.
 
 ```bash
 cd project
@@ -102,6 +113,8 @@ python3 ss_render.py my_scene MyScene                             # delivery: re
 
 ## Hard rules
 
+- Files: follow [where files go](docs/FILES.md). The scripts choose the name and place of every render. Never save a
+  video's work in the kit, never mix renders into Project Files, never delete without a yes, never use `rm` on client files.
 - For lists, follow [Writing and reviewing on-screen lists](docs/LISTS.md) during planning and revisions. Check each row against the full spoken thought.
 - Every scene has `plan.json` (events + the event each camera move peaks on) and passes `tools/check_scene.py`
   before it is shown, placed or rendered. The render scripts refuse otherwise. A failing rule is fixed, or reported
@@ -124,8 +137,8 @@ python3 ss_render.py my_scene MyScene                             # delivery: re
 
 ```
 CLAUDE.md, README.md
-.claude/     skills (make-mg, revise, learn-style, cinema-shot), hooks + settings.json (rules, check reminders, render gate)
-docs/        ANIMATION_FUNDAMENTALS, STYLE_LEARNING (the study process), HYPERFRAMES_TECHNICAL, BLENDER_TECHNICAL,
+.claude/     skills (make-mg, revise, learn-style, cinema-shot, clean-up), hooks + settings.json (rules, check reminders, render gate)
+docs/        FILES (where files go, clean-up), ANIMATION_FUNDAMENTALS, STYLE_LEARNING (the study process), HYPERFRAMES_TECHNICAL, BLENDER_TECHNICAL,
              REVIEW_WORKFLOW; study/ = BRIEF.md (shared by the track agents) + one guide per track (look, motion,
              text, patterns, pacing, sound)
 review/      one player for timeline, marker regions, clips and versions, served by tools/review_server.py with no build step
@@ -133,7 +146,7 @@ engine/      core.js (global K, style-neutral), base.css (structure only)
 style/       learned style pack (placeholder neutral until learned); STYLE.template.md; edit.template.json (edit
              rules: pacing, sync, patterns, text kinds, sound); blender.json (3D values); checks.json (checker rules)
 references/  EMPTY: the user drops the style here
-tools/       check_scene.py + measure_hf.cjs (rule checker), study_motion.py (measures motion in any clip),
+tools/       project_files.py (a video's folders, names, re-render, clean-up), check_scene.py + measure_hf.cjs (rule checker), study_motion.py (measures motion in any clip),
              study_video.py (whole finished videos: cuts, shot types, stills, motion per graphics section),
              transcribe.py (words + times), study_audio.py (music bed, sound events), study_edit.py (joins it all:
              pacing, sync, TIMELINE.md), compare_plan.py (held-out edit test), review_server.py + review_notes.py
@@ -141,7 +154,7 @@ tools/       check_scene.py + measure_hf.cjs (rule checker), study_motion.py (me
              edit's own sound under every render), extract_palette.py,
              char_geometry.py, track_color.py
 blender/     mg3d.py (3D MG library), cine.py (cinematic shots), rf.py (final render, GPU only), render_parallel.py (N processes + ProRes)
-project/     package.json, _template/, _starter/, mk.sh, sync.sh, ss_render.py, ss_all.sh, sheet.sh, renders/,
+project/     the kit's own test area, not for client videos: package.json, _template/, _starter/, mk.sh, sync.sh, ss_render.py, ss_all.sh, sheet.sh, renders/,
              blender/<scene>/ (3D scenes) + blender/previews/
 ```
 

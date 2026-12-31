@@ -1,16 +1,22 @@
-"""Render a checked Bloodshot scene to a new MP4 preview or a Rec.709 MOV."""
+"""Render a checked Bloodshot scene to a new MP4 preview or a Rec.709 MOV.
+
+A scene in a video's own folder (docs/FILES.md) needs no output name: it goes to that video's Renders folder as
+<scene>_r1.mov, _r2 ... or with --preview to Renders/Previews as .mp4.
+"""
 import argparse
 import copy
 from fractions import Fraction
 import json
 import os
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 import tempfile
 
 import bloodshot_scene as bs
 import check_scene
+import project_files
 import timeline_audio
 
 
@@ -138,9 +144,7 @@ def render(d, output, factor, alpha, silent):
     audio = not silent and at is not None and (cfg or {}).get("default", True)
     if audio and (not cfg or not Path(cfg["path"]).is_file() or abs(float(Fraction(doc["rate"]))-cfg["fps"]) > .001):
         raise ValueError("Missing timeline mix or rate mismatch")
-    staging = d/".bloodshot"
-    staging.mkdir(exist_ok=True)
-    job = Path(tempfile.mkdtemp(dir=staging))
+    job = project_files.work_dir(d, d/".bloodshot")
     for key, src in doc["media"].items():
         if isinstance(src,str):
             doc["media"][key] = str((d/src).resolve())
@@ -164,6 +168,7 @@ def render(d, output, factor, alpha, silent):
         raise ValueError("Inputs changed during render")
     output.parent.mkdir(parents=True,exist_ok=True)
     os.link(dest,output)
+    shutil.rmtree(job)                      # a failed render keeps its job for a look
     print("Verified",output)
 
 
@@ -173,9 +178,22 @@ if __name__ == "__main__":
         sys.exit(0)
     parser = argparse.ArgumentParser(description=__doc__, epilog="Run with --verify alone to test the renderer.")
     parser.add_argument("scene",type=Path)
-    parser.add_argument("output",type=Path)
+    parser.add_argument("output",type=Path,nargs="?",help="only for a scene outside a video folder")
+    parser.add_argument("--preview",action="store_true",help="quick .mp4 for review (scene in a video folder)")
     parser.add_argument("--scale",type=int,default=1)
     parser.add_argument("--alpha",action="store_true")
     parser.add_argument("--no-audio",action="store_true")
     args = parser.parse_args()
-    render(args.scene,args.output,args.scale,args.alpha,args.no_audio)
+    video = project_files.scene_video(args.scene)
+    if args.preview and not video:
+        parser.error("Give an .mp4 output for a scene outside a video folder")
+    try:
+        output = project_files.output(args.scene,args.output,".mp4" if args.preview else ".mov",args.preview) or args.output
+    except ValueError as exc:
+        parser.error(str(exc))
+    if not output:
+        parser.error("Give an output file")
+    render(args.scene,output,args.scale,args.alpha,args.no_audio)
+    if not args.preview:
+        project_files.record(args.scene,output,"tools/bloodshot_render.py",
+                             ["--scale",args.scale]+["--alpha"]*args.alpha+["--no-audio"]*args.no_audio)

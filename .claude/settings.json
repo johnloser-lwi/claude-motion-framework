@@ -29,7 +29,14 @@
       "Bash(/Applications/Blender.app/Contents/MacOS/Blender:*)",
       "Bash(python3 tools/review_server.py:*)",
       "Bash(python3 tools/review_notes.py:*)",
-      "Bash(python3 tools/timeline_audio.py:*)"
+      "Bash(python3 tools/timeline_audio.py:*)",
+      "Bash(python3 tools/bloodshot_scene.py:*)",
+      "Bash(python3 tools/bloodshot_render.py:*)",
+      "Bash(python3 tools/project_files.py new:*)",
+      "Bash(python3 tools/project_files.py scene:*)",
+      "Bash(python3 tools/project_files.py style:*)",
+      "Bash(python3 tools/project_files.py status:*)",
+      "Bash(python3 tools/project_files.py render:*)"
     ]
   },
   "hooks": {
