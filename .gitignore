@@ -17,3 +17,8 @@ references/notes.md
 # the edit's own sound and its settings belong to the client project
 project/audio/
 project/timeline_audio.json
+
+# Local Bloodshot source, media and native render jobs
+project/*/.bloodshot/
+project/*/bloodshot.json
+project/*/.bloodshot-generated

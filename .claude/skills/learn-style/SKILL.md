@@ -33,7 +33,8 @@ description: Learn an editor's whole style from the files in references/ (finish
    motion track measured differently, a pattern the pacing numbers contradict). Fill:
    - `style/STYLE.md` from STYLE.template.md, every section, values with sources and certainty;
    - `style/edit.json` from edit.template.json (pacing, sync, patterns, text, transitions, sound);
-   - `style/style.css`, `style/style.js`, `style/blender.json`;
+   - `style/bloodshot.json` for new 2D work including layered parallax, following [Bloodshot](../../../docs/BLOODSHOT.md). Store measured font paths, colors, easing and timings in the client kit.
+   - For HTML and Blender workflows, `style/style.css`, `style/style.js`, `style/blender.json`;
    - `style/checks.json`: only what the references or the user clearly show.
    Then ask the user all open questions in ONE message, grouped, each with your best guess.
 

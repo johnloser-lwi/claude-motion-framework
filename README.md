@@ -1,5 +1,11 @@
 # How to use this kit
 
+Use [Bloodshot](https://github.com/anomalyco/bloodshot/tree/dev) first for new 2D motion graphics, including
+layered parallax, silhouette quotes, icon grids and animated graphs. Follow the [Bloodshot workflow](docs/BLOODSHOT.md).
+Honor explicit tool requests and keep existing scenes in their original engine unless migration is requested.
+Use HyperFrames for HTML scenes or when a required output cannot be verified with Bloodshot.
+Choose the renderer for true 3D shot by shot.
+
 This kit lets Claude make motion graphics in **any style you show it**. You show it examples, it learns the look,
 and then it makes new animations in that look.
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Rule checker for one scene (HyperFrames or Blender). Renders refuse to run until it passes.
+"""Rule checker for one scene (Bloodshot, HyperFrames or Blender). Renders refuse to run until it passes.
 
     python3 tools/check_scene.py <scene folder> [--approve]
 
@@ -29,10 +29,16 @@ PROJECT = os.path.join(ROOT, "project")
 
 
 def load(p, default=None):
-    return json.load(open(p)) if os.path.exists(p) else default
+    if not os.path.exists(p):
+        return default
+    with open(p) as stream:
+        return json.load(stream)
 
 
 def kind_of(d):
+    if (os.path.isfile(os.path.join(d, "bloodshot.json"))
+            or (load(os.path.join(d, "plan.json")) or {}).get("engine") == "bloodshot"):
+        return "bloodshot"
     if os.path.exists(os.path.join(d, "index.html")):
         return "hf"
     n = os.path.basename(os.path.normpath(d))
@@ -42,6 +48,9 @@ def kind_of(d):
 
 
 def inputs_of(d, kind):
+    if kind == "bloodshot":
+        import bloodshot_scene
+        return bloodshot_scene.inputs(d)
     n = os.path.basename(os.path.normpath(d))
     fs = ["plan.json"] + (["index.html"] if kind == "hf" else [n + ".blend", "build.py", "report.json"])
     return {f: round(os.path.getmtime(os.path.join(d, f)), 3) for f in fs if os.path.exists(os.path.join(d, f))}
@@ -107,13 +116,33 @@ def main():
         for c in plan.get("camera", []):
             if c.get("peak_on") not in (ev or {}): perr.append(f"camera move {c.get('name')}: peak_on '{c.get('peak_on')}' is not an event")
             if k == "hf" and not (c.get("target") or c.get("targets")): perr.append(f"camera move {c.get('name')}: target selector missing")
+    if k == "bloodshot" and plan:
+        if plan.get("engine") != "bloodshot" or not plan.get("camera"):
+            perr.append("Bloodshot requires engine and camera in plan.json")
+        if not perr and any(type(f) is not int or not 0 <= f < plan["length"] for f in ev.values()):
+            perr.append("event outside cut")
     if perr:
         rule("PLAN", False, "; ".join(perr))
+        if k == "bloodshot":
+            rules[-1]["status"] = "FAIL"
         return finish(d, k, name, rules, None, approve)
     ev = plan["events"]; tol = checks.get("peak_tolerance", [0, 1])
 
     # ---------------------------------------------------------------- measure
-    if k == "hf":
+    if k == "bloodshot":
+        import bloodshot_scene
+        try:
+            scene = bloodshot_scene.Scene(d)
+            still, unsafe = scene.measure(checks.get("safe", .1))
+            L, peaks, ents = scene.n, scene.peaks, scene.entrances
+            cam_fp = dict(rate=scene.doc["rate"], tracks=scene.tracks)
+            unplanned = sorted(set(peaks)-{m["name"] for m in plan.get("camera", [])})
+            rule("LINT", True, "native project matches source and passed preflight")
+        except Exception as exc:
+            rule("LINT", False, str(exc))
+            rules[-1]["status"] = "FAIL"
+            return finish(d, k, name, rules, None, False)
+    elif k == "hf":
         if os.path.isdir(os.path.join(PROJECT, "node_modules")):
             r = subprocess.run(["npx", "hyperframes", "check", d], cwd=PROJECT, capture_output=True, text=True)
             out = (r.stdout + r.stderr).strip()
@@ -171,7 +200,7 @@ def main():
         if p is None or not (tol[0] <= p - e <= tol[1]):
             bad.append(f"{c['name']} fastest on f{p}, event '{c['peak_on']}' is f{e}")
     rule("PEAK", not bad, "; ".join(bad) or f"every move fastest on its event (allowed {tol[0]}..{tol[1]} f after)")
-    if k == "blender":
+    if k in ("blender", "bloodshot"):
         rule("UNPLANNED", not unplanned, ("camera moves not in the plan: " + ", ".join(unplanned)) if unplanned else "no unplanned camera moves")
     rule("STILL", not still, (f"{len(still)} still frames, first: {still[:8]}") if still else "every frame moves")
     rule("SAFE", not unsafe, (f"{len(unsafe)} title-safe violations, first: " + ", ".join(f"{u['el']} f{u['frame']}" for u in unsafe[:5])) if unsafe else "inside title safe on every checked frame")

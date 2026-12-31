@@ -7,13 +7,13 @@ An edit style has these layers. Each one is studied on its own (a "track"), and 
 
 | Track | Question it answers | Lands in |
 |---|---|---|
-| **look** | colours, type, shapes, layout, characters, textures | STYLE.md Look, style.css/js, blender.json |
-| **motion** | how graphics and the camera move: entrances, eases, camera grammar, joins inside a graphic | STYLE.md Motion, style.js, blender.json, checks.json |
+| **look** | colours, type, shapes, layout, characters, textures | STYLE.md Look, bloodshot.json, style.css/js, blender.json |
+| **motion** | how graphics and the camera move: entrances, eases, camera grammar, joins inside a graphic | STYLE.md Motion, bloodshot.json, style.js, blender.json, checks.json |
 | **text** | every kind of on-screen text (captions on A-roll, titles, quotes, bullets, full-screen statements, lower thirds): look, where it sits, how it reveals, how fast compared with speech, highlights | STYLE.md Text, edit.json `text` |
 | **patterns** | what is SAID -> what is SHOWN: the segment vocabulary, and which kind of speech triggers which treatment | STYLE.md Edit patterns, edit.json `patterns` |
 | **pacing** | rhythm: share of A-roll / B-roll / graphics, how often cutaways come, how long A-roll runs, punch-ins, how cuts sync to words, the shape of the intro and outro | STYLE.md Pacing, edit.json `pacing` + `sync` |
 | **sound** | music bed, levels, sound effects and where they go (cuts, entrances, transitions) | STYLE.md Sound, edit.json `sound` |
-| **3D** (only when the references have it) | depth, parallax, lit shots | blender.json (docs/BLENDER_TECHNICAL.md) |
+| **3D** (only when the references have it) | geometry, rigs, lit shots | select per shot per [renderer guide](BLOODSHOT.md) |
 
 Two rules hold for every track:
 1. **Measure, don't judge from frames.** You cannot see speed, timing or sync in still frames. Every number comes
@@ -118,6 +118,7 @@ You (not a track agent) read all findings and write:
 style/
   STYLE.md      the style in words (from STYLE.template.md): one section per track, every value with its source
   edit.json     the edit rules for machines: pacing, sync, patterns (speech -> treatment), text kinds, transitions, sound
+  bloodshot.json  default 2D tokens and layered parallax   (look, motion, text)
   style.css     tokens, @font-face, text classes          (look, text)
   style.js      eases, entrance defaults, K.CH geometry   (motion, text)
   blender.json  3D values                                  (look, motion, 3D)
@@ -129,7 +130,7 @@ Rules:
 - Where two tracks disagree (text says block fade, motion measured a word stagger), go back to the evidence; if it
   is still unclear, it becomes a question.
 - Collect every open question from all tracks and ask the user ONCE, grouped by track, with your best guess for each.
-- Scenes use tokens only (`var(--accent)`, palette names in blender.json), never raw hex.
+- Scenes use tokens only (`$accent` in Bloodshot, `var(--accent)`, palette names in blender.json), never raw hex.
 - Anything that differs from ANIMATION_FUNDAMENTALS goes under "Deviations" in STYLE.md, with the user's OK.
 
 ### Stage 4. Test

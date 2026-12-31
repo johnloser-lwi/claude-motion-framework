@@ -1,6 +1,6 @@
 ---
 name: make-mg
-description: Build one motion graphic (MG) scene in this framework, 2D (HyperFrames) or 3D (Blender), from a marker, a script beat or the user's description, through plan, build, rule check and delivery render. Use whenever the user asks for a new animation, "make the animation for the marker at ...", "make it in 3D", or to rebuild a scene from scratch.
+description: Build one motion graphic (MG) scene in this framework, Bloodshot first for 2D, select per shot for 3D, from a marker, a script beat or the user's description, through plan, build, rule check and delivery render. Use whenever the user asks for a new animation, "make the animation for the marker at ...", "make it in 3D", or to rebuild a scene from scratch.
 ---
 
 # Make an MG
@@ -9,7 +9,7 @@ Work through these steps in order. Don't skip the plan or the check: renders ref
 
 ## 1. Read before building
 - `style/STYLE.md` (the look and the style's motion habits), `style/checks.json` (the style rules the checker
-  enforces), `docs/ANIMATION_FUNDAMENTALS.md`. 3D: `style/blender.json` + `docs/BLENDER_TECHNICAL.md`; 2D:
+  enforces), `docs/ANIMATION_FUNDAMENTALS.md`. Read `docs/BLOODSHOT.md` first. Blender uses `style/blender.json` + `docs/BLENDER_TECHNICAL.md`. HTML uses
   `docs/HYPERFRAMES_TECHNICAL.md`.
 - No STYLE.md yet = the style isn't learned: say so and offer the learn-style skill. Never build production MGs on the
   placeholder look.
@@ -20,23 +20,24 @@ Work through these steps in order. Don't skip the plan or the check: renders ref
 - For lists, [map each main idea to its spoken cue](../../../docs/LISTS.md) before writing the board. Keep examples with their parent idea.
 - Write `plan.json`:
   ```json
-  {"length": 150, "at": 3612,
+  {"engine":"bloodshot", "length": 150, "at": 3612,
    "events": {"start": 0, "hero": 6, "quote": 40, "last_line": 96},
-   "camera": [{"name": "push", "peak_on": "quote", "targets": ["#Lfg > .m", "#Lbg > .m"]}]}
+   "camera": [{"name": "push", "peak_on": "quote"}]}
   ```
   - at = the scene's first frame on the edit timeline (the marker frame, counted from the timeline start). The
     renders put the timeline's own sound under the scene from there (tools/timeline_audio.py), so the user hears the
     VO against the motion. Leave it null if the scene has no place on a timeline.
   - events = the frame each thing first appears on screen (a few frames before the word that names it).
-  - camera = every camera move, the event it peaks on, and (2D) the depth-layer elements it animates. 3D: the
+  - camera = every camera move, the event it peaks on, and (HTML only) the depth-layer elements it animates. 3D: the
     move names you pass to `s.move()` / `s.land()` ("land").
   - Camera habits (how many moves, which direction, an opening move or not) come from STYLE.md.
 - Show the user the plan in a few plain lines (what appears when, what the camera does) when the brief left room for
   interpretation; otherwise go on.
 
 ## 3. Build
-- 2D: `cd project && ./mk.sh <scene>` (copies the starter page and plan), edit `index.html` with style tokens only.
-- 3D: `project/blender/<scene>/build.py` with `blender/mg3d.py`, run `Blender -b --python build.py`.
+- Bloodshot (default including parallax) uses `project/<scene>/scene.json`. Run `python3 tools/bloodshot_scene.py project/<scene>`.
+- HyperFrames: `cd project && ./mk.sh <scene>` (copies the starter page and plan), edit `index.html` with style tokens only.
+- Blender: `project/blender/<scene>/build.py` with `blender/mg3d.py`, run `Blender -b --python build.py`.
 - Put each event at its plan frame and each move's peak on its event (`K.span(..., peakF)`, `s.move(name, peak, ...)`).
 
 ## 4. Check (until PASS)
@@ -46,8 +47,9 @@ measure composition against STYLE.md (sizes, positions, gaps). The checker can't
 A rule may be waived in plan.json only with the user's own words as the reason.
 
 ## 5. Deliver
-- 2D: `python3 project/ss_render.py <scene> <Name>` → `project/renders/<Name>.mov`.
-- 3D: preview from `finish()` for review; finals with `python3 blender/render_parallel.py project/blender --procs 6
+- Bloodshot uses `python3 tools/bloodshot_render.py project/<scene> project/renders/<Name>_r1.mov` at delivery size. MP4 is preview only.
+- HyperFrames: `python3 project/ss_render.py <scene> <Name>` → `project/renders/<Name>.mov`.
+- Blender: preview from `finish()` for review; finals with `python3 blender/render_parallel.py project/blender --procs 6
   --out project/renders` only after the user approves the animation.
 - [Publish the version](../../../docs/TIMELINE_REVIEW.md) to the verified review server. Check the exact
   render in Clips or the updated cut in Full timeline before sharing the link. Place it on the timeline

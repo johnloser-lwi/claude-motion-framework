@@ -11,4 +11,5 @@ MOTION FRAMEWORK RULES (injected by a hook on every message; the checker enforce
   python3 tools/check_scene.py <scene> --approve.
 - Never show, place or render a scene whose check is not PASS. If it fails, fix it, or tell the user which rule
   fails and why; waive a rule in plan.json only with the user's own words as the reason.
-- Rendering: GPU only, deliveries via project/ss_render.py (2D) or blender/render_parallel.py (3D).
+- Rendering: GPU only, deliveries via tools/bloodshot_render.py, project/ss_render.py (HTML) or blender/render_parallel.py (Blender).
+- Default new 2D including parallax to Bloodshot (docs/BLOODSHOT.md). Respect explicit requests and existing engines. Choose true 3D per shot.

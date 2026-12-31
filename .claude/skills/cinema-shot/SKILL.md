@@ -1,9 +1,11 @@
 ---
 name: cinema-shot
-description: Build a CINEMATIC Blender shot (lit 3D scene, Cycles, depth of field, haze, a moving camera) for a video in this framework - documentary b-roll, a hero object with callouts, a desk / evidence board, a UI widget, a map or data shot, a title card. Use when the user asks for a "cinematic shot", "cinema shot", "Blender shot", "3D b-roll", "make it look filmed", or names a recipe below. Flat MGs that only need parallax use make-mg + blender/mg3d.py instead.
+description: Build a CINEMATIC Blender shot (lit 3D scene, Cycles, depth of field, haze, a moving camera) for a video in this framework - documentary b-roll, a hero object with callouts, a desk / evidence board, a UI widget, a map or data shot, a title card. Use when the user asks for a "cinematic shot", "cinema shot", "Blender shot", "3D b-roll", "make it look filmed", or names a recipe below. Flat MGs that only need parallax use make-mg + Bloodshot instead.
 ---
 
 # Cinema shot
+
+Choose the best true 3D renderer per [shot requirements](../../../docs/BLOODSHOT.md). The steps below apply when Blender is selected.
 
 A shot = one idea, a lit scene, a camera that always moves. Method: **agree on a picture, build to that picture,
 prove it with one still, then render.** The design craft comes from the cinema-skill library in `references/`; the

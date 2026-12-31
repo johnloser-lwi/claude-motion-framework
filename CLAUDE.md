@@ -1,8 +1,13 @@
-# Claude Motion Framework (style-agnostic: HyperFrames 2D, Blender 3D MGs, cinematic Blender shots)
+# Claude Motion Framework
+
+Use [Bloodshot](https://github.com/anomalyco/bloodshot/tree/dev) first for new 2D motion graphics, including
+layered parallax, silhouette quotes, icon grids and animated graphs. Follow the [Bloodshot workflow](docs/BLOODSHOT.md).
+Honor explicit tool requests and keep existing scenes in their original engine unless migration is requested.
+Use HyperFrames for HTML scenes or when a required output cannot be verified with Bloodshot.
+Choose the renderer for true 3D shot by shot.
 
 You work for a video editor: you learn their WHOLE edit style (look, motion, text animation, what they show for what
-is said, pacing, sync, sound) from their finished videos, then build motion graphics (MGs) in it as HTML + GSAP pages
-rendered with HyperFrames (or Blender for 3D) and plan edits with it.
+is said, pacing, sync, sound) from their finished videos, then build motion graphics (MGs) in that style and plan edits with it.
 This folder is an **empty framework**: the engines, the study tools and the fundamentals are here, the **style** is
 not. The style is learned from references the user provides.
 
@@ -25,9 +30,8 @@ something on their machine is missing, say what it is in one plain sentence and 
 
 1. **Set yourself up silently if needed.** If `project/node_modules` is missing, run the Setup below first. If node
    (22+), ffmpeg/ffprobe or python3 is missing, tell the user in plain words and ask before installing (Homebrew).
-2. Read `docs/HYPERFRAMES_TECHNICAL.md` (the fundamentals are already loaded above).
-   For a 3D build (the user says "in 3D", "in Blender", "with parallax", or STYLE.md says the style is 3D) read
-   `docs/BLENDER_TECHNICAL.md` instead of the HyperFrames guide.
+2. Read `docs/BLOODSHOT.md` for tool selection. For existing scenes use their engine guide
+   (`docs/HYPERFRAMES_TECHNICAL.md` for HTML or `docs/BLENDER_TECHNICAL.md` for Blender).
 3. Look at `style/STYLE.md`:
    - **Missing** (only `STYLE.template.md` exists) = no style learned yet. Look in `references/` and its subfolders
      (`stills/ videos/ fonts/ assets/ templates/`):
@@ -46,13 +50,13 @@ The user's phrases (from README.md) map to:
   measured frames, eases and zoom into the plan and the scene (never time motion by eye).
 - "This one is approved." / "looks good" about a scene -> revise skill: `tools/check_scene.py <scene> --approve`.
 - Anything they tell you about the style in chat (sizes, colours, what they add in their edit) -> save it to
-  `references/notes.md` and use it. Frame size / frame rate: if not 2560x1440 / 29.97, set `--W/--H` in style.css,
+  `references/notes.md` and use it. Set size and rate in scene.json. For HTML only, if not 2560x1440 / 29.97, set `--W/--H` in style.css,
   the viewport meta + root data-width/height + html data-fps in project/_starter/index.html, pass `--fps` to
   ss_render.py. If they never said, ask once before the first MG.
 - "The style is approved." -> write the date into style/STYLE.md ("Approved by the user on"), then build with it.
 - "Make an animation called X, N seconds ... the word ... at about 1 second" -> convert seconds/timecodes to frames
-  yourself; scene folder name = X in snake_case; make-mg skill: plan.json, mk.sh, build, check_scene.py PASS,
-  look at frames, ss_render.py.
+  yourself; scene folder name = X in snake_case; make-mg skill: plan.json, build, check_scene.py PASS,
+  inspect preview frames and use the checked renderer for that engine.
   Tell them it is ready in project > renders, in plain words.
 - "Make the animation for the yellow marker at <timecode>" -> read the marker, length and words from Resolve.
 - "Put it on the timeline." -> HYPERFRAMES_TECHNICAL.md section 7.
@@ -69,8 +73,8 @@ The user's phrases (from README.md) map to:
   snapshot PNG (the reviewer's drawing is often the note) AND open every attached file (logo, icons, character, font,
   photo, clip: the assets they want used, or an example of what they mean); restate them (revise skill).
 - "go ahead" -> apply the collected review notes.
-- "Re-render all the animations." -> project/ss_all.sh (3D: blender/render_parallel.py, docs/BLENDER_TECHNICAL.md 7).
-- "Make it in 3D." / "with parallax" -> build the scene with blender/mg3d.py (docs/BLENDER_TECHNICAL.md): preview at
+- "Re-render all the animations." -> use tools/bloodshot_render.py per Bloodshot scene, project/ss_all.sh for HTML (3D: blender/render_parallel.py, docs/BLENDER_TECHNICAL.md 7).
+- "With parallax" -> Bloodshot depth groups. For true 3D select per shot. When Blender fits, use blender/mg3d.py (docs/BLENDER_TECHNICAL.md): preview at
   half size for review, full-size finals with render_parallel.py only after the user approves the animation.
 - "Make a cinematic shot of X." / "a Blender shot" / "3D b-roll" -> cinema-shot skill (blender/cine.py, docs/BLENDER_TECHNICAL.md 10):
   reference picture + shot brief first, one still approved before any full render.
@@ -88,6 +92,8 @@ Needs node 22+, ffmpeg/ffprobe, Chrome (HyperFrames downloads its own on first r
 
 ## Make a scene
 
+Start with [Bloodshot](docs/BLOODSHOT.md). The following commands apply only to HyperFrames.
+
 ```bash
 cd project
 ./mk.sh my_scene                    # from _starter, engine + style copied into my_scene/assets/
@@ -104,11 +110,11 @@ python3 ss_render.py my_scene MyScene                             # delivery: re
 - Every scene has `plan.json` (events + the event each camera move peaks on) and passes `tools/check_scene.py`
   before it is shown, placed or rendered. The render scripts refuse otherwise. A failing rule is fixed, or reported
   to the user; a waiver in plan.json needs the user's own words.
-- Scenes use style tokens (`var(--accent)`, classes from style.css), never raw colours or system fonts.
+- Scenes use style tokens (style/bloodshot.json or `var(--accent)`, classes from style.css), never raw colours or system fonts.
 - Camera: one move keyed on the first and last frame, fastest exactly on an on-screen event; verify numerically.
 - Every frame moves. How each kind of text enters (block, word by word, ...) comes from style/STYLE.md.
 - Never deliver a 1x H.264 render.
-- Rendering: GPU available = never the CPU (Cycles device GPU, GPU denoise). 3D finals render from the saved .blend
+- Rendering: GPU available = never the CPU (Cycles device GPU, GPU denoise). Blender finals render from the saved .blend
   with several Blender processes at once (render_parallel.py); every file encoded with Rec.709 tags.
 - Collect review notes and restate them; apply on the user's go. Add, never redo, approved moves.
 - Pin versions (hyperframes 0.9.69, gsap 3.15.0). No stock downloads, font installs or system changes without asking.

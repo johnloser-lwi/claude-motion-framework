@@ -1,5 +1,11 @@
 # Local motion workflow
 
+Use [Bloodshot](https://github.com/anomalyco/bloodshot/tree/dev) first for new 2D motion graphics, including
+layered parallax, silhouette quotes, icon grids and animated graphs. Follow the [Bloodshot workflow](docs/BLOODSHOT.md).
+Honor explicit tool requests and keep existing scenes in their original engine unless migration is requested.
+Use HyperFrames for HTML scenes or when a required output cannot be verified with Bloodshot.
+Choose the renderer for true 3D shot by shot.
+
 Read [CLAUDE.md](CLAUDE.md) for the shared project rules. Read [animation fundamentals](docs/ANIMATION_FUNDAMENTALS.md)
 explicitly when your host does not expand file imports.
 

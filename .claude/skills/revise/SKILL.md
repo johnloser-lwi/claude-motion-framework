@@ -5,6 +5,9 @@ description: Handle the user's review notes on MG scenes in this framework (from
 
 # Revise
 
+Preserve the reviewed engine. For [Bloodshot](../../../docs/BLOODSHOT.md), edit the scene source and plan,
+rebuild, recheck against the existing camera lock and render a fresh version. Never replace a reviewed file.
+
 ## Collect
 - Check `GET api/script-flags?id=<encoded media id>` from the project URL on every revision and before editing. Use the reviewed version’s latest flags separately from comments. An empty list withdraws earlier flags. Wait for editing approval.
 - Follow [the single review workflow](../../../docs/TIMELINE_REVIEW.md) for clips and cuts.

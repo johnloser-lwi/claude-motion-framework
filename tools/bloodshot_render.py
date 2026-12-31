@@ -1,0 +1,148 @@
+"""Render a checked Bloodshot scene to a new MP4 preview or a Rec.709 MOV."""
+import argparse
+import copy
+from fractions import Fraction
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+
+import bloodshot_scene as bs
+import check_scene
+import timeline_audio
+
+
+def scale_document(doc, factor):
+    def scale(obj, fields):
+        for key in fields:
+            if key not in obj:
+                continue
+            if isinstance(obj[key], list):
+                for point in obj[key]:
+                    point["value"] *= factor
+            else:
+                obj[key] *= factor
+    result = copy.deepcopy(doc)
+    result["size"] = [i*factor for i in result["size"]]
+    for src in result["media"].values():
+        if isinstance(src, dict):
+            scale(src, ["size","radius","stroke_width"])
+            if "viewbox" in src:
+                src["viewbox"] = result["size"]
+                src["commands"] = [[op,x*factor,y*factor] for op,x,y in src["commands"]]
+    for clip in result["clips"]:
+        if "rect" in clip:
+            clip["rect"] = [i*factor for i in clip["rect"]]
+        scale(clip.get("transform", {}), ["tx","ty"])
+        for effect in clip.get("effects", []):
+            scale(effect, ["radius","dx","dy"])
+    return result
+
+
+def verify(path, doc, length, audio=False, delivery=False, alpha=False):
+    info = json.loads(subprocess.check_output(["ffprobe","-v","error","-show_streams","-show_frames",
+        "-show_entries","frame=media_type,best_effort_timestamp_time:stream=codec_type,width,height,avg_frame_rate,color_transfer,color_space,color_primaries,pix_fmt,codec_name,duration",
+        "-of","json",path]))
+    video = next(s for s in info["streams"] if s["codec_type"]=="video")
+    frames = [float(f["best_effort_timestamp_time"]) for f in info["frames"] if f["media_type"]=="video"]
+    fps = Fraction(doc["rate"])
+    if ([video["width"],video["height"]] != doc["size"] or Fraction(video["avg_frame_rate"]) != fps
+            or len(frames) != length or any(abs(t-float(i/fps)) > .0001 for i,t in enumerate(frames))):
+        raise ValueError("Wrong frame coverage, rate or size")
+    if audio and not any(s["codec_type"]=="audio" and abs(float(s["duration"])-float(length/fps)) < .05 for s in info["streams"]):
+        raise ValueError("Missing or truncated timeline audio")
+    if delivery and (video["codec_name"] != "prores" or any(video[k] != "bt709" for k in ("color_transfer","color_space","color_primaries"))
+                     or (alpha and not video["pix_fmt"].startswith("yuva"))):
+        raise ValueError("Invalid ProRes delivery")
+    return video
+
+
+def convert(src, dest, alpha):
+    vf = "colorspace=all=bt709:format=yuv444p10"
+    if alpha:
+        vf = "split[c][a];[a]alphaextract[mask];[c]"+vf+"[rgb];[rgb][mask]alphamerge,format=yuva444p10le"
+    subprocess.run(["ffmpeg","-nostdin","-v","error","-n","-i",src,"-vf",vf,"-c:v","prores_ks",
+                    "-profile:v","4" if alpha else "3","-pix_fmt","yuva444p10le" if alpha else "yuv422p10le",
+                    "-color_primaries","bt709","-colorspace","bt709","-color_trc","bt709",dest],check=True)
+
+
+def smoke():
+    subprocess.run(["hb-shape","--version"],check=True,stdout=subprocess.DEVNULL)
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        doc = dict(version=1,rate="30",size=[320,180],media=dict(dot=dict(type="solid",color="#ffffff")),
+                   clips=[{"id":"a","src":"dot","at":0,"in":0,"track":0,"duration":4,"audio":False,"rect":[80,40,100,100]}])
+        path = root/"test.json"
+        path.write_text(json.dumps(doc))
+        bs.cli(path,"validate","--preflight")
+        bs.cli(path,"render","--engine","metal","--transparent","--codec","prores","--no-audio","-o","raw.mov")
+        convert(root/"raw.mov", root/"out.mov", True)
+        verify(root/"out.mov", doc, 4, delivery=True, alpha=True)
+        data = subprocess.check_output(["ffmpeg","-v","error","-i",root/"out.mov","-vf","alphaextract","-pix_fmt","gray","-f","rawvideo","-"])
+        if min(data)>5 or max(data)<250:
+            raise ValueError("Alpha smoke failed")
+        print("Bloodshot Metal and Rec.709 alpha verified")
+
+
+def render(d, output, factor, alpha, silent):
+    d, output = d.resolve(), output.absolute()
+    delivery = output.suffix == ".mov"
+    if output.exists() or (not delivery and (alpha or output.suffix != ".mp4")) or factor < 1:
+        raise ValueError("Choose a fresh .mp4 or .mov, positive integer scale and MOV for alpha")
+    ok, msg = check_scene.gate(d)
+    if not ok or check_scene.kind_of(d) != "bloodshot":
+        raise ValueError(msg)
+    snapshot = bs.inputs(d)
+    scene = bs.Scene(d)
+    if scene.doc != json.loads((d/"bloodshot.json").read_text()):
+        raise ValueError("Rebuild and recheck")
+    doc = scale_document(scene.doc, factor)
+    plan = json.loads((d/"plan.json").read_text())
+    at = plan.get("at")
+    cfg = timeline_audio.settings(d)
+    audio = not silent and at is not None and (cfg or {}).get("default", True)
+    if audio and (not cfg or not Path(cfg["path"]).is_file() or abs(float(Fraction(doc["rate"]))-cfg["fps"]) > .001):
+        raise ValueError("Missing timeline mix or rate mismatch")
+    staging = d/".bloodshot"
+    staging.mkdir(exist_ok=True)
+    job = Path(tempfile.mkdtemp(dir=staging))
+    for key, src in doc["media"].items():
+        if isinstance(src,str):
+            doc["media"][key] = str((d/src).resolve())
+        elif "font" in src:
+            src["font"] = str((d/src["font"]).resolve())
+    native = job/"project.json"
+    native.write_text(json.dumps(doc))
+    bs.cli(native,"validate","--preflight")
+    dest = job/("output"+output.suffix)
+    if delivery:
+        raw = job/"native.mov"
+        flags = ["--transparent"] if alpha else []
+        bs.cli(native,"render","--engine","metal","--codec","prores",*flags,"--no-audio","-o",raw.name)
+        convert(raw,dest,alpha)
+    else:
+        bs.cli(native,"render","--engine","metal","--quality","12","--no-audio","-o",dest.name)
+    if audio:
+        timeline_audio.mux(str(dest),cfg["path"],(at-cfg.get("file_starts_at",0))/float(Fraction(doc["rate"])))
+    verify(dest,doc,scene.n,audio,delivery,alpha)
+    if snapshot != bs.inputs(d) or not check_scene.gate(d)[0]:
+        raise ValueError("Inputs changed during render")
+    output.parent.mkdir(parents=True,exist_ok=True)
+    os.link(dest,output)
+    print("Verified",output)
+
+
+if __name__ == "__main__":
+    if sys.argv[1:] == ["--verify"]:
+        smoke()
+        sys.exit(0)
+    parser = argparse.ArgumentParser(description=__doc__, epilog="Run with --verify alone to test the renderer.")
+    parser.add_argument("scene",type=Path)
+    parser.add_argument("output",type=Path)
+    parser.add_argument("--scale",type=int,default=1)
+    parser.add_argument("--alpha",action="store_true")
+    parser.add_argument("--no-audio",action="store_true")
+    args = parser.parse_args()
+    render(args.scene,args.output,args.scale,args.alpha,args.no_audio)

@@ -86,9 +86,9 @@ def mux(video, wav, start_sec):
     mp4 = os.path.splitext(video)[1].lower() in (".mp4", ".m4v")
     ca = ["-c:a", _aac(), "-b:a", "256k"] if mp4 else ["-c:a", "pcm_s24le"]
     tmp = video + ".audio_tmp" + os.path.splitext(video)[1]
-    cmd = [FFMPEG, "-v", "error", "-y", "-i", video, "-ss", f"{pre:.4f}", "-i", wav,
+    cmd = [FFMPEG, "-v", "error", "-y", "-i", video, "-ss", f"{pre:.9f}", "-i", wav,
            "-map", "0:v", "-map", "1:a:0", "-c:v", "copy", "-af", af, "-ar", "48000", *ca,
-           "-t", f"{dur:.4f}", "-map_metadata", "0"]
+           "-t", f"{dur:.9f}", "-map_metadata", "0"]
     if mp4:
         cmd += ["-movflags", "+faststart"]
     r = subprocess.run(cmd + [tmp], capture_output=True, text=True)
