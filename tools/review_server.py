@@ -446,6 +446,13 @@ def mark_updates(view):
         stack["updated"] = any(v["updated"] for v in stack["versions"])
 
 
+def still_there(mid):
+    try:
+        return resolve_id(mid)[1].is_file()
+    except ValueError:
+        return False
+
+
 def refresh():
     """Build a replacement off to the side. A failed refresh keeps the live session."""
     project = _current.get()
@@ -459,6 +466,8 @@ def refresh():
         paths = ([cfg] if cfg else []) + archives
         cuts = {}
         for path in paths:
+            if timeline_review.video_deleted(path, project.roots):
+                continue
             cut, _ = timeline_review.load(path, project.roots, project.kit / "style", probe)
             mid = cut["id"]
             previous = project.session.get("cuts", {}).get(mid)
@@ -467,7 +476,7 @@ def refresh():
             if mid in cuts and cuts[mid] != cut:
                 raise ValueError(f"Conflicting manifests for {mid}. Use a new round.")
             cuts[mid] = cut
-        missing = project.session.get("cuts", {}).keys() - cuts.keys()
+        missing = [mid for mid in project.session.get("cuts", {}).keys() - cuts.keys() if still_there(mid)]
         if missing:
             raise ValueError("Preserve previous cut manifests before refreshing: " + ", ".join(sorted(missing)))
         active = next(iter(cuts), None)

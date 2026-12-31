@@ -73,6 +73,13 @@ def normalize(rows, frame_count):
     return sorted(out, key=lambda item: item["frame"])
 
 
+def video_deleted(config, roots):
+    """Old renders may be deleted at any time (docs/FILES.md). Their leftover manifest must not block the project."""
+    video = json.loads(config.read_text(encoding="utf-8-sig")).get("video")
+    path = (config.parent / str(video)).resolve()
+    return bool(video) and not path.exists() and any(root in path.parents for root in roots)
+
+
 def load(config, roots, style, probe):
     data = json.loads(config.read_text(encoding="utf-8-sig"))
     path = (config.parent / data["video"]).resolve()

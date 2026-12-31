@@ -113,13 +113,16 @@ class ProjectFilesTests(unittest.TestCase):
                   r / "from client.pdf", d / "coach_quote.blend1"):
             p.write_bytes(b"x")
         (r / "coach_quote_r3.review" / "files").mkdir(parents=True)
+        for i in (1, 2):
+            (r / f"Episode_r{i}.timeline.json").write_text(json.dumps(dict(video=f"Episode_r{i}.mp4")))
         before = self.left()
         text = self.tidy()
         self.assertEqual(self.left(), before)
         self.assertIn("1 review note(s) are still open", text)
         self.assertIn("Nothing was changed", text)
         self.tidy(apply=True)
-        self.assertEqual(self.left(), ["Episode_r2.mp4", "coach_quote_r3.mov", "from client.pdf"])
+        self.assertEqual(self.left(), ["Episode_r2.mp4", "Episode_r2.timeline.json", "coach_quote_r3.mov",
+                                       "from client.pdf"])
         self.assertFalse((d / "coach_quote.blend1").exists())
         self.assertTrue((d / "scene.json").exists() and (d / "render.json").exists())
 

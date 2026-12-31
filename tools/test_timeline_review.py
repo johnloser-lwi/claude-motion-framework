@@ -115,6 +115,28 @@ class TimelineTests(unittest.TestCase):
                 server.refresh()
             self.assertIs(project.session["view"], second)
 
+    def test_deleted_renders_do_not_block_the_project(self):
+        from unittest.mock import patch
+        import review_server as server
+        info = dict(fps_exact="24000/1001", frames=1439, codec="h264", playable=True)
+        old, new = self.root / "episode_r1.timeline.json", self.root / "episode_r2.timeline.json"
+        old.write_text(json.dumps(self.data))
+        for f in (new, self.file):
+            f.write_text(json.dumps(dict(self.data, video="episode_r2.mp4")))
+        (self.root / "episode_r2.mp4").touch()
+        with server.project_scope(server.Project(self.root, [self.root])), patch.object(server, "probe", return_value=info):
+            self.assertEqual(len(server.refresh()["cuts"]), 2)
+            (self.root / "episode_r1.mp4").unlink()                     # only the video, its manifest stays
+            view = server.refresh()
+            self.assertEqual([c["id"] for c in view["cuts"]], ["0:episode_r2.mp4"])
+            self.assertEqual(view["current"], "0:episode_r2.mp4")
+            new.unlink()
+            self.file.unlink()                                          # a lost manifest of a video that is still there
+            with self.assertRaises(ValueError):
+                server.refresh()
+            (self.root / "episode_r2.mp4").unlink()
+            self.assertEqual(server.refresh()["cuts"], [])
+
     def test_categories_and_last_batch(self):
         from unittest.mock import patch
         import review_server as server

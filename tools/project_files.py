@@ -407,6 +407,12 @@ def sort_renders(v, everything=False):
             keep.append((newest, "; ".join(problems(scenes[name]))))
         else:
             remove.append(newest)
+    # The markers of a cut that stays are part of that cut, not notes.
+    stay = {p for p, _ in keep}
+    for p in [p for p in remove if p.name.endswith("timeline.json")]:
+        if p.parent / str((load(p) or {}).get("video")) in stay:
+            remove.remove(p)
+            keep.append((p, "markers of the cut"))
     for d in v.scene_dirs():
         for base, dirs, names in os.walk(d):
             for x in list(dirs):
